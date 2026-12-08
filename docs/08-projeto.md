@@ -334,8 +334,24 @@ Tabela preenchida a cada sprint, conforme os padrões entram no código.
 | Adapter (GoF) | `src/log/log_auditoria_adapter.py` (`LogAuditoriaAdapter`) | Isolar a biblioteca `logging` atrás da interface `LogAuditoria` |
 | Repository (GoF) | `src/negocio/usuario_repositorio.py`, `src/negocio/contrato_repositorio.py`, `src/negocio/evidencia_repositorio.py`, `src/negocio/acesso_repositorio.py` | Separar a regra de negócio do mecanismo de persistência; qualquer implementação (memória ou SQLite) é substituível sem alterar os controllers |
 | Factory Method (GoF) | `src/infraestrutura/repositorio_factory.py` (`RepositorioFactory`, `RepositorioFactoryMemoria`, `RepositorioFactorySQLite`); instanciado em `src/main.py` | Encapsular a criação da implementação concreta; a escolha do mecanismo (memória ou SQLite) não vaza para os controllers |
-| Template Method (GoF) | `src/controle/relatorio/relatorio_acessos.py` (`RelatorioAcessos`); subclasse `relatorio_acessos_pdf.py` | Definir o esqueleto da geração do relatório uma vez (`gerar`) e variar apenas a renderização (`_formatar`) por subclasse |
+| Template Method (GoF) | `src/controle/relatorio/relatorio_acessos.py` (`RelatorioAcessos`); subclasses `relatorio_acessos_pdf.py` e `relatorio_acessos_html.py` | Definir o esqueleto da geração do relatório uma vez (`gerar`) e variar apenas a renderização (`_formatar`) por subclasse — a #119 somou o segundo formato sem mudar a classe base |
 | Command (GoF) | `src/controle/comando/` (`Comando`, `ExecutorComandos` e um comando concreto por operação); montado pela `FacadeSingletonController` | Encapsular cada operação da fachada em um objeto com o receptor e os dados do pedido, e passar todas pelo mesmo executor |
 | Memento (GoF) | `src/entidade/contrato_memento.py` (`ContratoMemento`), `Contrato` (originator) e `src/controle/historico_atualizacao_contrato.py` (caretaker); usado pelo `ContratoController` | Desfazer a última atualização de contrato sem expor nem compartilhar o estado interno do `Contrato` |
 
 A tabela cobre todos os padrões implementados até a Sprint 5.
+
+### 3.1 Auditoria de padrões pendentes (Sprint 6, #28)
+
+Antes da entrega final, cada padrão da tabela acima foi reconferido contra a própria ADR (quando existe) e contra a composição em `src/main.py`, para garantir que está de fato instanciado e acessível pela aplicação, não só presente no código:
+
+| Padrão | Onde é instanciado em `main.py` | Situação |
+|--------|----------------------------------|----------|
+| Facade / Singleton | `FacadeSingletonController(ReceptoresFachada(...))` | OK — sem aliases nem propriedades expostas (#118, #120) |
+| Adapter | `RepositorioFactorySQLite.criar_log_auditoria()` → `LogAuditoriaAdapter` | OK — usado de fato no modo SQLite, não é código morto |
+| Factory Method | `RepositorioFactoryMemoria` / `RepositorioFactorySQLite`, escolhidas pelo menu inicial | OK |
+| Repository + ISP/DIP | Instâncias devolvidas por `factory.criar_todos()` | OK |
+| Template Method | `relatorio_acessos_pdf.py` e `relatorio_acessos_html.py`, escolhidos por `RelatorioController` | OK — corrigida a linha da tabela, que só citava o PDF |
+| Command | `ExecutorComandos`, usado por todo método da fachada | OK |
+| Memento | `HistoricoAtualizacaoContrato`, dentro do `ContratoController` | OK |
+
+Não foi encontrado padrão incompleto ou desconectado da aplicação. O único ajuste necessário foi a linha do Template Method, que não citava o segundo formato (HTML) somado pela #119.
