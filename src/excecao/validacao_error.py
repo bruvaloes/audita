@@ -104,3 +104,29 @@ class FormatoRelatorioInvalidoError(ValidacaoError):
         super().__init__(
             f"Formato do relatório: use um destes valores: {formatos_aceitos}")
 
+
+class FotoObrigatoriaError(ValidacaoError):
+    def __init__(self):
+        super().__init__("A foto é obrigatória")
+
+
+class FormatoFotoInvalidoError(ValidacaoError):
+    def __init__(self, formatos_aceitos: str):
+        super().__init__(f"Foto: use um destes formatos: {formatos_aceitos}")
+
+
+class TamanhoFotoExcedidoError(ValidacaoError):
+    def __init__(self, tamanho_maximo_mb: int):
+        super().__init__(f"Foto: use até {tamanho_maximo_mb} MB")
+
+
+class ResolucaoFotoInvalidaError(ValidacaoError):
+    def __init__(self, largura_minima: int, altura_minima: int):
+        super().__init__(
+            f"Foto: use resolução mínima de {largura_minima}x{altura_minima}")
+
+
+class FuncionarioNaoVinculadoError(ValidacaoError):
+    def __init__(self):
+        super().__init__("Funcionário não está vinculado a este contrato")
+
