@@ -1,9 +1,12 @@
+import math
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
 from controle.acesso.controle_acesso import ControleAcesso
 from controle.acesso.operacao import Operacao
 from controle.dados_evidencia import DadosEvidencia
+from controle.filtro_evidencias import FiltroEvidencias
 from controle.validacao.evidencia.validador_contrato_disponivel import (
     ValidadorContratoDisponivel,
 )
@@ -27,8 +30,27 @@ from negocio.contrato_repositorio import ConsultaContratos
 from negocio.evidencia_repositorio import EvidenciaRepositorio
 
 
+@dataclass
+class ResultadoPaginadoEvidencias:
+    """Resultado paginado da listagem de evidências (RN10.3)."""
+
+    itens: list[Evidencia]
+    pagina_atual: int
+    total_paginas: int
+    total_itens: int
+
+    def __iter__(self):
+        return iter((self.itens, self.total_paginas))
+
+    def __len__(self):
+        return len(self.itens)
+
+    def __getitem__(self, index):
+        return self.itens[index]
+
+
 class EvidenciaController:
-    """Registro de evidências fotográficas de tarefa (RF 09)."""
+    """Registro e listagem de evidências fotográficas de tarefa (RF 09 e RF 10)."""
 
     def __init__(
         self,
@@ -95,3 +117,49 @@ class EvidenciaController:
                 detalhes=f"Evidência registrada para o contrato {dados.numero_contrato}",
             ))
         return evidencia
+
+    def listar(
+        self,
+        solicitante: Usuario | None,
+        filtro: FiltroEvidencias | None = None,
+    ) -> ResultadoPaginadoEvidencias:
+        """Lista evidências para validação, com filtro e paginação (RF 10).
+
+        RN10.2: pendentes primeiro, da mais antiga para a mais recente.
+        """
+        self._controle_acesso.verificar(solicitante, Operacao.LISTAR_EVIDENCIAS)
+        filtro = filtro or FiltroEvidencias()
+        evidencias = self._repositorio.listar(
+            numero_contrato=filtro.numero_contrato,
+            id_funcionario=filtro.id_funcionario,
+        )
+
+        if filtro.situacao:
+            situacao = filtro.situacao
+            if isinstance(situacao, str):
+                situacao = SituacaoValidacao.de_texto(situacao)
+            evidencias = [e for e in evidencias if e.situacao == situacao]
+
+        evidencias.sort(
+            key=lambda e: (e.situacao != SituacaoValidacao.PENDENTE, e.enviada_em))
+
+        total_itens = len(evidencias)
+        total_paginas = (
+            math.ceil(total_itens / filtro.por_pagina) if total_itens > 0 else 0)
+        pagina_atual = max(1, filtro.pagina)
+        inicio_idx = (pagina_atual - 1) * filtro.por_pagina
+        fim_idx = inicio_idx + filtro.por_pagina
+
+        return ResultadoPaginadoEvidencias(
+            itens=evidencias[inicio_idx:fim_idx],
+            pagina_atual=pagina_atual,
+            total_paginas=total_paginas,
+            total_itens=total_itens,
+        )
+
+    def buscar_por_id(
+        self, solicitante: Usuario | None, id_evidencia: int
+    ) -> Evidencia | None:
+        """Detalhe de uma evidência (RN10.4)."""
+        self._controle_acesso.verificar(solicitante, Operacao.LISTAR_EVIDENCIAS)
+        return self._repositorio.buscar_por_id(id_evidencia)
