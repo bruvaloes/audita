@@ -23,14 +23,12 @@ from controle.validacao.evidencia.validador_tamanho_foto import ValidadorTamanho
 from controle.validacao.validador_decisao_evidencia import (
     ValidadorDecisaoEvidencia,
 )
+from entidade.decisao_gestor import DecisaoGestor
 from entidade.evidencia import Evidencia
 from entidade.origem_evidencia import OrigemEvidencia
 from entidade.situacao_validacao import SituacaoValidacao
 from entidade.usuario import Usuario
-from excecao.validacao_error import (
-    EvidenciaJaDecididaError,
-    EvidenciaNaoEncontradaError,
-)
+from excecao.validacao_error import EvidenciaNaoEncontradaError
 from log.log_auditoria import LogAuditoria
 from log.operacao_log import OperacaoLog
 from log.registro_log import RegistroLog
@@ -180,23 +178,21 @@ class EvidenciaController:
         """Aprova ou recusa uma evidência PENDENTE (RF 11).
 
         Grava o gestor e a data e hora da decisão (RN11.2) e registra a
-        operação VALIDACAO no log (RN11.4). A decisão é definitiva: uma
-        evidência já decidida é recusada com EvidenciaJaDecididaError
-        (RN11.3).
+        operação VALIDACAO no log (RN11.4). Quem decide se a evidência
+        ainda aceita a decisão é o estado dela (State): uma evidência já
+        decidida levanta EvidenciaJaDecididaError (RN11.3).
         """
         self._controle_acesso.verificar(solicitante, Operacao.VALIDAR_EVIDENCIA)
         evidencia = self._repositorio.buscar_por_id(dados.id_evidencia)
         if evidencia is None:
             raise EvidenciaNaoEncontradaError()
-        if not evidencia.esta_pendente:
-            raise EvidenciaJaDecididaError()
-        decisao, justificativa = self._validador_decisao.validar(dados)
+        situacao, justificativa = self._validador_decisao.validar(dados)
+        decisao = DecisaoGestor(solicitante.id, self._relogio(), justificativa)
 
-        decidida_em = self._relogio()
-        evidencia.situacao = decisao
-        evidencia.justificativa = justificativa
-        evidencia.id_gestor = solicitante.id
-        evidencia.decidida_em = decidida_em
+        if situacao == SituacaoValidacao.APROVADA:
+            evidencia.aprovar(decisao)
+        else:
+            evidencia.recusar(decisao)
         self._repositorio.registrar_decisao(evidencia)
         self._registrar_validacao(solicitante, evidencia)
         return evidencia
