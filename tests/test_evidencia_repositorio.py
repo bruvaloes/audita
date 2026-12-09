@@ -121,26 +121,45 @@ def test_deve_listar_combinando_filtros_de_contrato_e_funcionario(
     assert resultado == [ev1]
 
 
-def test_deve_atualizar_situacao_da_evidencia(repositorio_implementacao):
+def test_deve_registrar_a_decisao_da_evidencia(repositorio_implementacao):
     evidencia = repositorio_implementacao.salvar(
         nova_evidencia(situacao=SituacaoValidacao.PENDENTE)
     )
+    evidencia.situacao = SituacaoValidacao.RECUSADA
+    evidencia.justificativa = "Foto não mostra o corredor"
+    evidencia.id_gestor = 7
+    evidencia.decidida_em = datetime(2026, 12, 9, 15, 45, 10)
 
-    repositorio_implementacao.atualizar_situacao(
-        evidencia.id, SituacaoValidacao.APROVADA
-    )
+    repositorio_implementacao.registrar_decisao(evidencia)
 
-    atualizada = repositorio_implementacao.buscar_por_id(evidencia.id)
-    assert atualizada is not None
-    assert atualizada.situacao == SituacaoValidacao.APROVADA
-    assert atualizada.nome_tarefa == evidencia.nome_tarefa
-    assert atualizada.caminho_imagem == evidencia.caminho_imagem
+    decidida = repositorio_implementacao.buscar_por_id(evidencia.id)
+    assert decidida is not None
+    assert decidida.situacao == SituacaoValidacao.RECUSADA
+    assert decidida.justificativa == "Foto não mostra o corredor"
+    assert decidida.id_gestor == 7
+    assert decidida.decidida_em == datetime(2026, 12, 9, 15, 45, 10)
+    assert decidida.nome_tarefa == evidencia.nome_tarefa
+    assert decidida.caminho_imagem == evidencia.caminho_imagem
 
 
-def test_atualizar_situacao_evidencia_inexistente_nao_lanca_erro(
+def test_evidencia_salva_comeca_sem_decisao(repositorio_implementacao):
+    evidencia = repositorio_implementacao.salvar(nova_evidencia())
+
+    salva = repositorio_implementacao.buscar_por_id(evidencia.id)
+    assert salva is not None
+    assert (salva.justificativa, salva.id_gestor, salva.decidida_em) == (
+        None, None, None)
+
+
+def test_registrar_decisao_de_evidencia_inexistente_nao_lanca_erro(
     repositorio_implementacao,
 ):
-    repositorio_implementacao.atualizar_situacao(999, SituacaoValidacao.RECUSADA)
+    evidencia = nova_evidencia(situacao=SituacaoValidacao.APROVADA)
+    evidencia.id = 999
+
+    repositorio_implementacao.registrar_decisao(evidencia)
+
+    assert repositorio_implementacao.buscar_por_id(999) is None
 
 
 # Testes específicos de persistência e exceções para SQLite
@@ -167,11 +186,47 @@ def test_tabela_inexistente_lanca_escrita_persistencia_error_ao_salvar(tmp_path)
         repo.salvar(nova_evidencia())
 
 
-def test_tabela_inexistente_lanca_escrita_persistencia_error_ao_atualizar(tmp_path):
+def test_tabela_inexistente_lanca_escrita_persistencia_error_ao_decidir(tmp_path):
     caminho = str(tmp_path / "teste.db")
     repo = EvidenciaRepositorioSQLite(caminho)
     with sqlite3.connect(caminho) as conn:
         conn.execute("DROP TABLE evidencias")
+    evidencia = nova_evidencia(situacao=SituacaoValidacao.APROVADA)
+    evidencia.id = 1
     with pytest.raises(EscritaPersistenciaError):
-        repo.atualizar_situacao(1, SituacaoValidacao.APROVADA)
+        repo.registrar_decisao(evidencia)
+
+
+def test_banco_anterior_a_decisao_ganha_as_colunas_da_decisao(tmp_path):
+    caminho = str(tmp_path / "antigo.db")
+    with sqlite3.connect(caminho) as conn:
+        conn.execute("""
+        CREATE TABLE evidencias (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            caminho_imagem   TEXT NOT NULL,
+            enviada_em       TEXT NOT NULL,
+            geolocalizacao   TEXT,
+            origem           TEXT NOT NULL,
+            situacao         TEXT NOT NULL,
+            id_funcionario   INTEGER NOT NULL,
+            numero_contrato  TEXT NOT NULL,
+            nome_tarefa      TEXT NOT NULL
+        )
+        """)
+        conn.execute(
+            "INSERT INTO evidencias (caminho_imagem, enviada_em, origem, "
+            "situacao, id_funcionario, numero_contrato, nome_tarefa) "
+            "VALUES ('a.jpg', '2026-12-01T10:00:00', 'CAMERA', 'PENDENTE', "
+            "1, 'CT-2024-001', 'Poda')")
+
+    repo = EvidenciaRepositorioSQLite(caminho)
+    antiga = repo.buscar_por_id(1)
+    antiga.situacao = SituacaoValidacao.APROVADA
+    antiga.id_gestor = 7
+    antiga.decidida_em = datetime(2026, 12, 9, 15, 45, 10)
+    repo.registrar_decisao(antiga)
+
+    decidida = repo.buscar_por_id(1)
+    assert decidida.situacao == SituacaoValidacao.APROVADA
+    assert decidida.id_gestor == 7
 

@@ -1,5 +1,4 @@
 from entidade.evidencia import Evidencia
-from entidade.situacao_validacao import SituacaoValidacao
 from negocio.evidencia_repositorio import EvidenciaRepositorio
 
 
@@ -30,9 +29,12 @@ class EvidenciaRepositorioMemoria(EvidenciaRepositorio):
             resultado = [e for e in resultado if e.id_funcionario == id_funcionario]
         return resultado
 
-    def atualizar_situacao(
-        self, id_evidencia: int, situacao: SituacaoValidacao
-    ) -> None:
-        if id_evidencia in self._evidencias:
-            self._evidencias[id_evidencia].situacao = situacao
+    def registrar_decisao(self, evidencia: Evidencia) -> None:
+        guardada = self._evidencias.get(evidencia.id)
+        if guardada is None:
+            return
+        guardada.situacao = evidencia.situacao
+        guardada.justificativa = evidencia.justificativa
+        guardada.id_gestor = evidencia.id_gestor
+        guardada.decidida_em = evidencia.decidida_em
 

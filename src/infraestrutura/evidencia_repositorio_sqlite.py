@@ -14,8 +14,16 @@ from excecao.persistencia_error import (
 
 COLUNAS_EVIDENCIA = (
     "id, caminho_imagem, enviada_em, geolocalizacao, origem, "
-    "situacao, id_funcionario, numero_contrato, nome_tarefa"
+    "situacao, id_funcionario, numero_contrato, nome_tarefa, "
+    "justificativa, id_gestor, decidida_em"
 )
+
+# Colunas da decisão (RF 11), acrescentadas a bancos criados antes dela.
+COLUNAS_DECISAO = {
+    "justificativa": "TEXT",
+    "id_gestor": "INTEGER",
+    "decidida_em": "TEXT",
+}
 
 
 class EvidenciaRepositorioSQLite(EvidenciaRepositorio):
@@ -54,16 +62,30 @@ class EvidenciaRepositorioSQLite(EvidenciaRepositorio):
             situacao         TEXT NOT NULL,
             id_funcionario   INTEGER NOT NULL,
             numero_contrato  TEXT NOT NULL,
-            nome_tarefa      TEXT NOT NULL
+            nome_tarefa      TEXT NOT NULL,
+            justificativa    TEXT,
+            id_gestor        INTEGER,
+            decidida_em      TEXT
         )
         """
         try:
             with self._conectar() as conn:
                 conn.execute(query)
+                self._incluir_colunas_decisao(conn)
         except sqlite3.Error as e:
             raise ConexaoPersistenciaError(
                 f"Erro ao criar tabela no banco: {e}"
             ) from e
+
+    @staticmethod
+    def _incluir_colunas_decisao(conn: sqlite3.Connection) -> None:
+        existentes = {
+            coluna[1]
+            for coluna in conn.execute("PRAGMA table_info(evidencias)")
+        }
+        for nome, tipo in COLUNAS_DECISAO.items():
+            if nome not in existentes:
+                conn.execute(f"ALTER TABLE evidencias ADD COLUMN {nome} {tipo}")
 
     def salvar(self, evidencia: Evidencia) -> Evidencia:
         query = """
@@ -129,16 +151,26 @@ class EvidenciaRepositorioSQLite(EvidenciaRepositorio):
                 f"Erro ao listar evidências: {e}"
             ) from e
 
-    def atualizar_situacao(
-        self, id_evidencia: int, situacao: SituacaoValidacao
-    ) -> None:
-        query = "UPDATE evidencias SET situacao = ? WHERE id = ?"
+    def registrar_decisao(self, evidencia: Evidencia) -> None:
+        query = """
+        UPDATE evidencias
+        SET situacao = ?, justificativa = ?, id_gestor = ?, decidida_em = ?
+        WHERE id = ?
+        """
+        decidida_em = (evidencia.decidida_em.isoformat()
+                       if evidencia.decidida_em else None)
         try:
             with self._conectar() as conn:
-                conn.execute(query, (situacao.value, id_evidencia))
+                conn.execute(query, (
+                    evidencia.situacao.value,
+                    evidencia.justificativa,
+                    evidencia.id_gestor,
+                    decidida_em,
+                    evidencia.id,
+                ))
         except sqlite3.Error as e:
             raise EscritaPersistenciaError(
-                f"Erro ao atualizar situação da evidência no banco: {e}"
+                f"Erro ao registrar a decisão da evidência no banco: {e}"
             ) from e
 
     def _montar_evidencia(self, row: tuple) -> Evidencia:
@@ -152,5 +184,8 @@ class EvidenciaRepositorioSQLite(EvidenciaRepositorio):
             id_funcionario=row[6],
             numero_contrato=row[7],
             nome_tarefa=row[8],
+            justificativa=row[9],
+            id_gestor=row[10],
+            decidida_em=datetime.fromisoformat(row[11]) if row[11] else None,
         )
 
