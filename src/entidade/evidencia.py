@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from entidade.decisao_gestor import DecisaoGestor
+from entidade.estado_evidencia.estado_evidencia import EstadoEvidencia
+from entidade.estado_evidencia.estados import estado_da_situacao
 from entidade.origem_evidencia import OrigemEvidencia
 from entidade.situacao_validacao import SituacaoValidacao
 
@@ -24,6 +27,9 @@ class Evidencia:
     justificativa   : justificativa do gestor; obrigatória na recusa (RN11.1).
     id_gestor       : id do gestor que decidiu (RN11.2).
     decidida_em     : data e hora da decisão (RN11.2).
+
+    A situação é guardada como valor, para os repositórios a gravarem, e o
+    comportamento de cada situação fica no estado correspondente (State).
     """
 
     id: int
@@ -40,9 +46,22 @@ class Evidencia:
     decidida_em: datetime | None = None
 
     @property
+    def estado(self) -> EstadoEvidencia:
+        return estado_da_situacao(self.situacao)
+
+    @property
     def esta_pendente(self) -> bool:
         """A evidência ainda aguarda a decisão do gestor (RN11.3)."""
-        return self.situacao == SituacaoValidacao.PENDENTE
+        return self.estado.aceita_decisao
+
+    def aprovar(self, decisao: DecisaoGestor) -> None:
+        """Levanta EvidenciaJaDecididaError se a evidência já foi decidida."""
+        self.estado.aprovar(self, decisao)
+
+    def recusar(self, decisao: DecisaoGestor) -> None:
+        """Levanta EvidenciaJaDecididaError se a evidência já foi decidida, e
+        JustificativaObrigatoriaError se faltar a justificativa (RN11.1)."""
+        self.estado.recusar(self, decisao)
 
     def __repr__(self) -> str:
         """Representação técnica completa da Evidencia."""
