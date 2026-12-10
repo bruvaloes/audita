@@ -77,7 +77,7 @@ def test_c1_quatro_envios_do_mais_recente_ao_mais_antigo_com_a_situacao(
     repo.salvar(evidencia(datetime(2026, 12, 1), SituacaoValidacao.RECUSADA))
     repo.salvar(evidencia(datetime(2026, 12, 3), SituacaoValidacao.PENDENTE))
 
-    envios = controller.listar_do_funcionario(funcionario())
+    envios = controller.listar_do_funcionario(funcionario()).itens
 
     assert [(e.enviada_em.day, e.situacao) for e in envios] == [
         (4, SituacaoValidacao.PENDENTE),
@@ -92,7 +92,7 @@ def test_c1_envios_com_a_mesma_data_e_hora_trazem_o_ultimo_salvo_primeiro(
     primeiro = repo.salvar(evidencia())
     segundo = repo.salvar(evidencia())
 
-    envios = controller.listar_do_funcionario(funcionario())
+    envios = controller.listar_do_funcionario(funcionario()).itens
 
     assert [e.id for e in envios] == [segundo.id, primeiro.id]
 
@@ -107,7 +107,7 @@ def test_c2_envio_recusado_deve_mostrar_a_justificativa_do_gestor(
     controller.validar(gestor(), DadosDecisaoEvidencia(
         enviado.id, "RECUSADA", JUSTIFICATIVA_RECUSA))
 
-    envios = controller.listar_do_funcionario(funcionario())
+    envios = controller.listar_do_funcionario(funcionario()).itens
 
     assert envios[0].situacao == SituacaoValidacao.RECUSADA
     assert envios[0].justificativa == JUSTIFICATIVA_RECUSA
@@ -118,7 +118,7 @@ def test_c3_envios_de_outro_funcionario_nao_devem_aparecer(controller, repo):
     repo.salvar(evidencia(id_funcionario=9))
     repo.salvar(evidencia(id_funcionario=5))
 
-    envios = controller.listar_do_funcionario(funcionario())
+    envios = controller.listar_do_funcionario(funcionario()).itens
 
     assert len(envios) == 2
     assert all(e.id_funcionario == 5 for e in envios)
@@ -128,7 +128,7 @@ def test_c3_cada_funcionario_ve_so_os_proprios_envios(controller, repo):
     repo.salvar(evidencia(id_funcionario=5))
     do_outro = repo.salvar(evidencia(id_funcionario=9))
 
-    envios = controller.listar_do_funcionario(outro_funcionario())
+    envios = controller.listar_do_funcionario(outro_funcionario()).itens
 
     assert [e.id for e in envios] == [do_outro.id]
 

@@ -7,7 +7,10 @@ from controle.acesso.controle_acesso import ControleAcesso
 from controle.acesso.operacao import Operacao
 from controle.dados_decisao_evidencia import DadosDecisaoEvidencia
 from controle.dados_evidencia import DadosEvidencia
-from controle.filtro_evidencias import FiltroEvidencias
+from controle.filtro_evidencias import (
+    ITENS_POR_PAGINA_EVIDENCIAS,
+    FiltroEvidencias,
+)
 from controle.validacao.evidencia.validador_contrato_disponivel import (
     ValidadorContratoDisponivel,
 )
@@ -173,20 +176,20 @@ class EvidenciaController:
         )
 
     def listar_do_funcionario(
-        self, solicitante: Usuario | None
-    ) -> list[Evidencia]:
+        self, solicitante: Usuario | None, pagina: int = 1
+    ) -> ResultadoPaginadoEvidencias:
         """Lista os envios de evidência do próprio funcionário (RF 12).
 
         RN12.1: o funcionário vem do usuário autenticado, nunca de um
         parâmetro, pra não dar para consultar envios de outro.
         RN12.2: do envio mais recente para o mais antigo; no empate de data
-        e hora, o de id maior, salvo depois, vem primeiro.
+        e hora, o de id maior, salvo depois, vem primeiro; 20 por página.
         """
         self._controle_acesso.verificar(
             solicitante, Operacao.CONSULTAR_PROPRIOS_ENVIOS)
         evidencias = self._repositorio.listar(id_funcionario=solicitante.id)
         evidencias.sort(key=lambda e: (e.enviada_em, e.id), reverse=True)
-        return evidencias
+        return self._paginar(evidencias, pagina, ITENS_POR_PAGINA_EVIDENCIAS)
 
     def buscar_por_id(
         self, solicitante: Usuario | None, id_evidencia: int
