@@ -109,6 +109,10 @@ class AutenticacaoController:
             if usuario.tentativas_falhas >= MAX_TENTATIVAS_LOGIN:
                 usuario.tentativas_falhas = 0
                 usuario.bloqueado_ate = agora + TEMPO_BLOQUEIO_LOGIN
+            else:
+                # Limpa um bloqueio antigo já expirado, para não deixar
+                # bloqueado_ate não-nulo num usuário que não está bloqueado.
+                usuario.bloqueado_ate = None
         self._usuarios.atualizar_tentativas_login(usuario)
 
     def _registrar(self, usuario: Usuario | None, perfil: Perfil | None,

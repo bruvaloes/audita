@@ -165,6 +165,18 @@ def test_falhas_depois_do_bloqueio_contam_do_zero(
     assert autenticacao.autenticar("maria", SENHA, "GESTOR").id == maria.id
 
 
+def test_falha_isolada_apos_o_bloqueio_expirar_nao_deixa_bloqueado_ate_antigo(
+        autenticacao, usuarios, maria, relogio):
+    errar(autenticacao, 5)
+    relogio.avancar(minutes=15)
+
+    errar(autenticacao, 1)
+
+    lido = usuarios.buscar_por_login("maria")
+    assert (lido.tentativas_falhas, lido.bloqueado_ate) == (1, None)
+    assert not lido.esta_bloqueado(relogio())
+
+
 # Contador de falhas seguidas
 
 def test_contador_conta_as_falhas_do_usuario(autenticacao, usuarios, maria):
