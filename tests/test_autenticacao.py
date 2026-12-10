@@ -1,11 +1,14 @@
 ﻿"""RF02: autenticação por login, CPF ou e-mail, com senha e perfil (RN02.1 a
-RN02.3 e RN02.6), e o registro de cada tentativa como Acesso."""
+RN02.4 e RN02.6), e o registro de cada tentativa como Acesso."""
+from datetime import datetime, timedelta
+
 import pytest
 
 from controle.autenticacao_controller import AutenticacaoController
 from entidade.perfil import Perfil
 from entidade.resultado_acesso import ResultadoAcesso
 from entidade.usuario import Usuario
+from excecao.acesso_bloqueado_error import AcessoBloqueadoError
 from excecao.credenciais_invalidas_error import CredenciaisInvalidasError
 from excecao.persistencia_error import EscritaPersistenciaError
 from fronteira.autenticacao_fronteira import AutenticacaoFronteira
@@ -17,6 +20,20 @@ SENHA = "Senha@123"
 CPF_MARIA = "52998224725"
 EMAIL_MARIA = "maria@email.com"
 CPF_JOAO = "11144477735"
+
+
+class RelogioControlavel:
+    """Relógio injetável que avança sob comando, para testar o bloqueio
+    temporário sem esperar o tempo real (RN02.4)."""
+
+    def __init__(self, inicio: datetime):
+        self._agora = inicio
+
+    def __call__(self) -> datetime:
+        return self._agora
+
+    def avancar(self, minutos: int) -> None:
+        self._agora += timedelta(minutes=minutos)
 
 
 @pytest.fixture
@@ -195,6 +212,83 @@ def test_acesso_deve_registrar_a_data_e_hora_da_tentativa(
     assert acessos.listar_todos()[0].data_hora == momento
 
 
+def test_c5_deve_bloquear_apos_5_falhas_seguidas_mesmo_com_senha_correta(
+        repositorio, acessos, hash_senha, maria):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(5):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    with pytest.raises(AcessoBloqueadoError) as erro:
+        autenticacao.autenticar("maria", SENHA, "GESTOR")
+    assert str(erro.value) == (
+        "Acesso bloqueado temporariamente. Tente novamente mais tarde.")
+
+
+def test_bloqueio_deve_registrar_um_acesso_bloqueado(
+        repositorio, acessos, hash_senha, maria):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(5):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    with pytest.raises(AcessoBloqueadoError):
+        autenticacao.autenticar("maria", SENHA, "GESTOR")
+
+    assert acessos.listar_todos()[-1].resultado == ResultadoAcesso.BLOQUEADO
+
+
+def test_bloqueio_deve_terminar_apos_15_minutos(
+        repositorio, acessos, hash_senha, maria):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(5):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    relogio.avancar(15)
+
+    assert autenticacao.autenticar("maria", SENHA, "GESTOR") == maria
+
+
+def test_bloqueio_continua_antes_dos_15_minutos(
+        repositorio, acessos, hash_senha, maria):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(5):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    relogio.avancar(14)
+
+    with pytest.raises(AcessoBloqueadoError):
+        autenticacao.autenticar("maria", SENHA, "GESTOR")
+
+
+def test_login_bem_sucedido_deve_zerar_o_contador_de_falhas(
+        repositorio, acessos, hash_senha, maria):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(4):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+    autenticacao.autenticar("maria", SENHA, "GESTOR")
+
+    # Mais 4 falhas (não 5) não bloqueiam, porque o contador zerou no sucesso.
+    for _ in range(4):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    assert autenticacao.autenticar("maria", SENHA, "GESTOR") == maria
+
+
 class AcessosComFalhaNaEscrita(AcessoRepositorio):
     def salvar(self, acesso):
         raise EscritaPersistenciaError("disco cheio")
@@ -268,6 +362,25 @@ def test_tela_deve_informar_erro_de_armazenamento_sem_abrir_painel(
 
     saida = capsys.readouterr().out
     assert "Erro de armazenamento: disco cheio" in saida
+    assert "PAINEL" not in saida
+
+
+def test_tela_deve_mostrar_o_bloqueio_apos_5_falhas_e_nao_abrir_painel(
+        fachada, repositorio, acessos, hash_senha, maria, painel, sessao,
+        monkeypatch, capsys):
+    relogio = RelogioControlavel(datetime(2026, 10, 28, 10, 0, 0))
+    autenticacao = AutenticacaoController(
+        repositorio, acessos, hash_senha, relogio=relogio)
+    for _ in range(5):
+        with pytest.raises(CredenciaisInvalidasError):
+            autenticacao.autenticar("maria", "Outra@123", "GESTOR")
+
+    abrir_menu_e_entrar(fachada, autenticacao, painel, sessao,
+                        monkeypatch, SENHA,
+                        "maria", "GESTOR", "0")
+
+    saida = capsys.readouterr().out
+    assert "Acesso bloqueado temporariamente" in saida
     assert "PAINEL" not in saida
 
 

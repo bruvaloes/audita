@@ -100,3 +100,40 @@ def test_deve_recusar_cpf_email_ou_login_repetido(
 
     assert len(repositorio_implementacao.listar_todos()) == 1
 
+
+def test_usuario_novo_nasce_sem_tentativas_e_sem_bloqueio(
+        repositorio_implementacao):
+    salvo = repositorio_implementacao.salvar(novo_usuario())
+
+    assert (salvo.tentativas_falhas, salvo.bloqueado_ate) == (0, None)
+
+
+def test_atualizar_deve_sobrescrever_tentativas_e_bloqueio(
+        repositorio_implementacao):
+    salvo = repositorio_implementacao.salvar(novo_usuario())
+    bloqueado_ate = datetime(2026, 10, 28, 15, 0, 0)
+    salvo.tentativas_falhas = 5
+    salvo.bloqueado_ate = bloqueado_ate
+
+    repositorio_implementacao.atualizar(salvo)
+
+    recarregado = repositorio_implementacao.buscar_por_cpf(salvo.cpf)
+    assert (recarregado.tentativas_falhas, recarregado.bloqueado_ate) == (
+        5, bloqueado_ate)
+
+
+def test_atualizar_deve_zerar_tentativas_e_limpar_o_bloqueio(
+        repositorio_implementacao):
+    salvo = repositorio_implementacao.salvar(novo_usuario())
+    salvo.tentativas_falhas = 5
+    salvo.bloqueado_ate = datetime(2026, 10, 28, 15, 0, 0)
+    repositorio_implementacao.atualizar(salvo)
+
+    salvo.tentativas_falhas = 0
+    salvo.bloqueado_ate = None
+    repositorio_implementacao.atualizar(salvo)
+
+    recarregado = repositorio_implementacao.buscar_por_cpf(salvo.cpf)
+    assert (recarregado.tentativas_falhas, recarregado.bloqueado_ate) == (
+        0, None)
+
