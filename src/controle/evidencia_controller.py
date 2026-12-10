@@ -151,12 +151,19 @@ class EvidenciaController:
         evidencias.sort(
             key=lambda e: (e.situacao != SituacaoValidacao.PENDENTE, e.enviada_em))
 
+        return self._paginar(evidencias, filtro.pagina, filtro.por_pagina)
+
+    @staticmethod
+    def _paginar(
+        evidencias: list[Evidencia], pagina: int, por_pagina: int
+    ) -> ResultadoPaginadoEvidencias:
+        """Recorta a página pedida de evidências já filtradas e ordenadas."""
         total_itens = len(evidencias)
         total_paginas = (
-            math.ceil(total_itens / filtro.por_pagina) if total_itens > 0 else 0)
-        pagina_atual = max(1, filtro.pagina)
-        inicio_idx = (pagina_atual - 1) * filtro.por_pagina
-        fim_idx = inicio_idx + filtro.por_pagina
+            math.ceil(total_itens / por_pagina) if total_itens > 0 else 0)
+        pagina_atual = max(1, pagina)
+        inicio_idx = (pagina_atual - 1) * por_pagina
+        fim_idx = inicio_idx + por_pagina
 
         return ResultadoPaginadoEvidencias(
             itens=evidencias[inicio_idx:fim_idx],
