@@ -64,4 +64,8 @@ class PainelFronteira:
                     and 1 <= int(opcao) <= len(acoes)):
                 print("Opção inválida. Tente novamente.")
                 continue
+            if self._sessao.expirada():
+                print("Sessão expirada por inatividade. Faça login novamente.")
+                return
+            self._sessao.registrar_interacao()
             acoes[int(opcao) - 1].executar()
