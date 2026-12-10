@@ -30,6 +30,11 @@ class PersistenciaUsuarios(ABC):
     def salvar(self, usuario: Usuario) -> Usuario:
         """Persiste o usuário, atribui um id único e o retorna."""
 
+    @abstractmethod
+    def atualizar_tentativas_login(self, usuario: Usuario) -> None:
+        """Grava o contador de falhas e o fim do bloqueio do usuário
+        (RN02.4). Os demais dados não mudam."""
+
 
 class UsuarioRepositorio(ConsultaUsuarios, PersistenciaUsuarios, ABC):
     """Contrato completo de repositório; qualquer mecanismo de persistência

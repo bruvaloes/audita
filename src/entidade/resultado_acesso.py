@@ -4,5 +4,5 @@ from enum import Enum
 class ResultadoAcesso(Enum):
     SUCESSO = "SUCESSO"
     CREDENCIAIS_INVALIDAS = "CREDENCIAIS_INVALIDAS"
-    # Ainda não é gerado: o bloqueio por tentativas é a issue #57.
+    # Tentativa durante o bloqueio por falhas seguidas (RN02.4).
     BLOQUEADO = "BLOQUEADO"
