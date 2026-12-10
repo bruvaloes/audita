@@ -16,6 +16,9 @@ class UsuarioRepositorioMemoria(UsuarioRepositorio):
         self._proximo_id += 1
         return usuario
 
+    def atualizar(self, usuario: Usuario) -> None:
+        self._usuarios[usuario.id] = usuario
+
     def listar_todos(self) -> list[Usuario]:
         return list(self._usuarios.values())
 

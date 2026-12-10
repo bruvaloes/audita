@@ -10,7 +10,8 @@ from excecao.persistencia_error import (
     LeituraPersistenciaError,
 )
 
-COLUNAS_USUARIO = "id, nome, cpf, email, login, senha, perfil, ativo, aceite_termos_em"
+COLUNAS_USUARIO = ("id, nome, cpf, email, login, senha, perfil, ativo, "
+                    "aceite_termos_em, tentativas_falhas, bloqueado_ate")
 
 
 class UsuarioRepositorioSQLite(UsuarioRepositorio):
@@ -39,7 +40,9 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
             senha TEXT NOT NULL,
             perfil TEXT NOT NULL,
             ativo BOOLEAN NOT NULL DEFAULT 1,
-            aceite_termos_em TEXT
+            aceite_termos_em TEXT,
+            tentativas_falhas INTEGER NOT NULL DEFAULT 0,
+            bloqueado_ate TEXT
         )
         """
         try:
@@ -51,8 +54,8 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
     def salvar(self, usuario: Usuario) -> Usuario:
         query = """
         INSERT INTO usuarios (nome, cpf, email, login, senha, perfil, ativo,
-                              aceite_termos_em)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                              aceite_termos_em, tentativas_falhas, bloqueado_ate)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
         try:
             with self._conectar() as conn:
@@ -64,12 +67,40 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
                     usuario.senha_hash,
                     usuario.perfil.value,
                     usuario.ativo,
-                    self._formatar_data(usuario.aceite_termos_em)
+                    self._formatar_data(usuario.aceite_termos_em),
+                    usuario.tentativas_falhas,
+                    self._formatar_data(usuario.bloqueado_ate),
                 ))
                 usuario.id = cursor.lastrowid
                 return usuario
         except sqlite3.Error as e:
             raise EscritaPersistenciaError(f"Erro ao salvar usuário no banco: {e}") from e
+
+    def atualizar(self, usuario: Usuario) -> None:
+        query = """
+        UPDATE usuarios
+        SET nome = ?, cpf = ?, email = ?, login = ?, senha = ?, perfil = ?,
+            ativo = ?, aceite_termos_em = ?, tentativas_falhas = ?,
+            bloqueado_ate = ?
+        WHERE id = ?
+        """
+        try:
+            with self._conectar() as conn:
+                conn.execute(query, (
+                    usuario.nome,
+                    usuario.cpf,
+                    usuario.email,
+                    usuario.login,
+                    usuario.senha_hash,
+                    usuario.perfil.value,
+                    usuario.ativo,
+                    self._formatar_data(usuario.aceite_termos_em),
+                    usuario.tentativas_falhas,
+                    self._formatar_data(usuario.bloqueado_ate),
+                    usuario.id,
+                ))
+        except sqlite3.Error as e:
+            raise EscritaPersistenciaError(f"Erro ao atualizar usuário no banco: {e}") from e
 
     def listar_todos(self) -> list[Usuario]:
         query = f"SELECT {COLUNAS_USUARIO} FROM usuarios"
@@ -116,7 +147,9 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
             senha_hash=row[5],
             perfil=Perfil(row[6]),
             ativo=bool(row[7]),
-            aceite_termos_em=self._ler_data(row[8])
+            aceite_termos_em=self._ler_data(row[8]),
+            tentativas_falhas=row[9],
+            bloqueado_ate=self._ler_data(row[10]),
         )
 
     @staticmethod

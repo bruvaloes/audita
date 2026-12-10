@@ -16,6 +16,8 @@ class Usuario:
     perfil: Perfil
     ativo: bool = True
     aceite_termos_em: datetime | None = None
+    tentativas_falhas: int = 0
+    bloqueado_ate: datetime | None = None
 
     @property
     def situacao(self) -> str:
