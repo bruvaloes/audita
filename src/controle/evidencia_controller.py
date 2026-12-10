@@ -5,6 +5,7 @@ from typing import Callable
 
 from controle.acesso.controle_acesso import ControleAcesso
 from controle.acesso.operacao import Operacao
+from controle.dados_decisao_evidencia import DadosDecisaoEvidencia
 from controle.dados_evidencia import DadosEvidencia
 from controle.filtro_evidencias import FiltroEvidencias
 from controle.validacao.evidencia.validador_contrato_disponivel import (
@@ -19,10 +20,15 @@ from controle.validacao.evidencia.validador_resolucao_foto import (
     ValidadorResolucaoFoto,
 )
 from controle.validacao.evidencia.validador_tamanho_foto import ValidadorTamanhoFoto
+from controle.validacao.validador_decisao_evidencia import (
+    ValidadorDecisaoEvidencia,
+)
+from entidade.decisao_gestor import DecisaoGestor
 from entidade.evidencia import Evidencia
 from entidade.origem_evidencia import OrigemEvidencia
 from entidade.situacao_validacao import SituacaoValidacao
 from entidade.usuario import Usuario
+from excecao.validacao_error import EvidenciaNaoEncontradaError
 from log.log_auditoria import LogAuditoria
 from log.operacao_log import OperacaoLog
 from log.registro_log import RegistroLog
@@ -50,7 +56,8 @@ class ResultadoPaginadoEvidencias:
 
 
 class EvidenciaController:
-    """Registro e listagem de evidências fotográficas de tarefa (RF 09 e RF 10)."""
+    """Registro, listagem e validação de evidências fotográficas de tarefa
+    (RF 09 a RF 11)."""
 
     def __init__(
         self,
@@ -65,6 +72,7 @@ class EvidenciaController:
         self._relogio = relogio
         self._log = log
         self._validador = self._montar_cadeia(consulta_contratos)
+        self._validador_decisao = ValidadorDecisaoEvidencia()
 
     @staticmethod
     def _montar_cadeia(
@@ -163,3 +171,47 @@ class EvidenciaController:
         """Detalhe de uma evidência (RN10.4)."""
         self._controle_acesso.verificar(solicitante, Operacao.LISTAR_EVIDENCIAS)
         return self._repositorio.buscar_por_id(id_evidencia)
+
+    def validar(
+        self, solicitante: Usuario | None, dados: DadosDecisaoEvidencia
+    ) -> Evidencia:
+        """Aprova ou recusa uma evidência PENDENTE (RF 11).
+
+        Grava o gestor e a data e hora da decisão (RN11.2) e registra a
+        operação VALIDACAO no log (RN11.4). Quem decide se a evidência
+        ainda aceita a decisão é o estado dela (State): uma evidência já
+        decidida levanta EvidenciaJaDecididaError (RN11.3).
+        """
+        self._controle_acesso.verificar(solicitante, Operacao.VALIDAR_EVIDENCIA)
+        evidencia = self._repositorio.buscar_por_id(dados.id_evidencia)
+        if evidencia is None:
+            raise EvidenciaNaoEncontradaError()
+        situacao, justificativa = self._validador_decisao.validar(dados)
+        decisao = DecisaoGestor(solicitante.id, self._relogio(), justificativa)
+
+        if situacao == SituacaoValidacao.APROVADA:
+            evidencia.aprovar(decisao)
+        else:
+            evidencia.recusar(decisao)
+        self._repositorio.registrar_decisao(evidencia)
+        self._registrar_validacao(solicitante, evidencia)
+        return evidencia
+
+    def _registrar_validacao(
+        self, gestor: Usuario, evidencia: Evidencia
+    ) -> None:
+        if not self._log:
+            return
+        detalhes = (
+            f"Evidência {evidencia.id} {evidencia.situacao.value} "
+            f"(contrato {evidencia.numero_contrato}, "
+            f"tarefa {evidencia.nome_tarefa})"
+        )
+        if evidencia.justificativa:
+            detalhes += f": {evidencia.justificativa}"
+        self._log.registrar(RegistroLog(
+            usuario=gestor.login,
+            operacao=OperacaoLog.VALIDACAO,
+            data_hora=evidencia.decidida_em,
+            detalhes=detalhes,
+        ))

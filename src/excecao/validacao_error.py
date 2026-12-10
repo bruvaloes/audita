@@ -130,3 +130,31 @@ class FuncionarioNaoVinculadoError(ValidacaoError):
     def __init__(self):
         super().__init__("Funcionário não está vinculado a este contrato")
 
+
+
+class EvidenciaNaoEncontradaError(ValidacaoError):
+    def __init__(self):
+        super().__init__("Evidência não encontrada")
+
+
+class DecisaoInvalidaError(ValidacaoError):
+    def __init__(self, valores_aceitos: str):
+        super().__init__(f"Decisão: use um destes valores: {valores_aceitos}")
+
+
+class JustificativaObrigatoriaError(ValidacaoError):
+    def __init__(self):
+        super().__init__("Informe a justificativa da recusa")
+
+
+class JustificativaInvalidaError(ValidacaoError):
+    def __init__(self, tamanho_minimo: int, tamanho_maximo: int):
+        super().__init__(
+            f"Justificativa: use de {tamanho_minimo} a {tamanho_maximo} "
+            f"caracteres")
+
+
+class EvidenciaJaDecididaError(ValidacaoError):
+    def __init__(self):
+        super().__init__(
+            "Evidência já decidida; a decisão não pode ser alterada")

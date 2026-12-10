@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 
 from entidade.evidencia import Evidencia
-from entidade.situacao_validacao import SituacaoValidacao
 
 
 class ConsultaEvidencias(ABC):
@@ -31,10 +30,9 @@ class PersistenciaEvidencias(ABC):
         """Persiste a evidência, atribui um id único e a retorna."""
 
     @abstractmethod
-    def atualizar_situacao(
-        self, id_evidencia: int, situacao: SituacaoValidacao
-    ) -> None:
-        """Atualiza apenas a situação de validação da evidência informada."""
+    def registrar_decisao(self, evidencia: Evidencia) -> None:
+        """Grava a decisão do gestor: situação, justificativa, gestor e data
+        e hora (RN11.2). Os demais dados do envio não mudam."""
 
 
 class EvidenciaRepositorio(ConsultaEvidencias, PersistenciaEvidencias, ABC):

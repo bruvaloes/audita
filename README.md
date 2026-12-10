@@ -61,7 +61,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 - Login por login, CPF ou e-mail, com senha e perfil, e registro de cada tentativa de acesso (veja [Autenticação](#autenticação)).
 - Controle de acesso por perfil nos controllers e painel por perfil.
 - CRUD de contratos e vínculo de fiscais e funcionários (veja [Contratos](#contratos)).
-- Registro e listagem de evidências fotográficas de tarefa (veja [Evidências](#evidências)).
+- Registro, listagem e validação (aprovar ou recusar) de evidências fotográficas de tarefa, com Chain of Responsibility e State (veja [Evidências](#evidências)).
 - Log de auditoria e fachada única, com a contagem de entidades cadastradas (veja [Fachada e log de auditoria](#fachada-e-log-de-auditoria)).
 - Relatório de acessos em PDF ou HTML, com Template Method (veja [Relatório de acessos](#relatório-de-acessos)).
 - Fachada com Command: cada operação é um comando executado pelo `ExecutorComandos`.
@@ -71,7 +71,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 **Planejado**
 
 - Bloqueio após tentativas de login falhas e expiração de sessão.
-- Validação manual das evidências (aprovar ou recusar), consulta dos próprios envios pelo funcionário e notificação ao preposto.
+- Consulta dos próprios envios de evidência pelo funcionário e notificação ao preposto.
 
 ## Requisitos
 
@@ -184,10 +184,13 @@ O Funcionário registra evidências fotográficas de tarefa, e o Gestor as lista
 |----------|-------------------|
 | Registrar (RF 09) | Nome da tarefa (até 100, obrigatório) e descrição opcional (até 255); foto obrigatória, JPG/JPEG/PNG, até 5 MB e mínimo 1024x768; contrato deve existir, estar `ATIVO` e ter o Funcionário vinculado. Nasce `PENDENTE`. |
 | Listar (RF 10) | Pendentes primeiro, da mais antiga para a mais recente, com filtro por contrato, funcionário e situação, 20 por página. |
+| Validar: aprovar ou recusar (RF 11) | Só o Gestor decide, e só uma evidência `PENDENTE`; recusar exige justificativa (não vazia nem só espaços). |
 
-A validação (aprovar ou recusar, RF 11) e a consulta dos próprios envios pelo Funcionário (RF 12) ainda não foram implementadas — veja [Status atual](#status-atual).
+A consulta dos próprios envios pelo Funcionário (RF 12) ainda não foi implementada — veja [Status atual](#status-atual).
 
 O registro segue o padrão **Chain of Responsibility**: cada regra (dados da tarefa, foto obrigatória, formato, tamanho, resolução e contrato disponível) é um handler encadeado em `src/controle/validacao/evidencia/`, que recusa ou passa o pedido ao próximo — veja o [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md).
+
+A situação da evidência (`PENDENTE`, `APROVADA`, `RECUSADA`) segue o padrão **State**: cada situação é uma classe em `src/entidade/estado_evidencia/`, que sabe para quais situações pode transicionar e garante a justificativa na recusa mesmo fora do controller — veja o [ADR 0007](docs/adr/0007-state-situacao-evidencia.md).
 
 ### Fachada e log de auditoria
 
@@ -222,6 +225,7 @@ A lista completa, com a classe de cada padrão e para que serve, está na tabela
 | Command | `src/controle/comando/` |
 | Memento | `ContratoMemento` / `HistoricoAtualizacaoContrato` |
 | Chain of Responsibility | `src/controle/validacao/evidencia/` |
+| State | `src/entidade/estado_evidencia/` |
 
 Veja a [tabela completa e a auditoria de cada padrão](docs/08-projeto.md#3-padrões-e-princípios-usados).
 
@@ -275,8 +279,8 @@ pytest
 - [Casos de uso](docs/04-casos-de-uso/README.md) e [casos de uso do sistema](docs/04-casos-de-uso/casos-de-uso-completo.md)
 - [Análise](docs/05-analise.md), [interface](docs/06-interface/README.md), [arquitetura](docs/07-arquitetura/README.md) e [projeto](docs/08-projeto.md)
 - [Revisões de código](docs/09-revisoes-de-codigo.md)
-- Decisões de arquitetura: [ADR 0001](docs/adr/0001-persistencia-substituivel.md), [ADR 0002](docs/adr/0002-fachada-unica.md), [ADR 0003](docs/adr/0003-repository-factory.md), [ADR 0004](docs/adr/0004-adapter-log.md), [ADR 0005](docs/adr/0005-fachada-baseada-em-command.md) e [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md)
-- Especificações em [`openspec/specs`](openspec/specs) (usuários, contratos e fachada) e mudanças em andamento em [`openspec/changes`](openspec/changes)
+- Decisões de arquitetura: [ADR 0001](docs/adr/0001-persistencia-substituivel.md), [ADR 0002](docs/adr/0002-fachada-unica.md), [ADR 0003](docs/adr/0003-repository-factory.md), [ADR 0004](docs/adr/0004-adapter-log.md), [ADR 0005](docs/adr/0005-fachada-baseada-em-command.md), [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md) e [ADR 0007](docs/adr/0007-state-situacao-evidencia.md)
+- Especificações em [`openspec/specs`](openspec/specs) (usuários, contratos e fachada) e mudanças em andamento em [`openspec/changes`](openspec/changes) (relatório de acessos)
 - [Board do projeto (GitHub Projects)](https://github.com/users/bruvaloes/projects/1)
 - [Guia de contribuição](CONTRIBUTING.md)
 

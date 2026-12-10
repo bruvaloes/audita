@@ -338,6 +338,7 @@ Tabela preenchida a cada sprint, conforme os padrões entram no código.
 | Command (GoF) | `src/controle/comando/` (`Comando`, `ExecutorComandos` e um comando concreto por operação); montado pela `FacadeSingletonController` | Encapsular cada operação da fachada em um objeto com o receptor e os dados do pedido, e passar todas pelo mesmo executor |
 | Memento (GoF) | `src/entidade/contrato_memento.py` (`ContratoMemento`), `Contrato` (originator) e `src/controle/historico_atualizacao_contrato.py` (caretaker); usado pelo `ContratoController` | Desfazer a última atualização de contrato sem expor nem compartilhar o estado interno do `Contrato` |
 | Chain of Responsibility (GoF) | `src/controle/validacao/evidencia/` (`ValidadorEvidencia` e os handlers concretos); usado pelo `EvidenciaController` | Validar o envio de uma evidência em etapas sequenciais, parando na primeira regra que falhar ([ADR 0006](adr/0006-chain-of-responsibility-evidencia.md)) |
+| State (GoF) | `src/entidade/estado_evidencia/` (`EstadoEvidencia`, `EstadoPendente`, `EstadoAprovada` e `EstadoRecusada`); `Evidencia` (context), usada pelo `EvidenciaController` | Cada situação da evidência decide se aceita aprovar ou recusar, e a decisão do gestor fica definitiva sem `if` sobre a situação no controller ([ADR 0007](adr/0007-state-situacao-evidencia.md)) |
 
 A tabela cobre todos os padrões implementados até a Sprint 5.
 
