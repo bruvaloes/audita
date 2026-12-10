@@ -139,3 +139,39 @@ def test_quem_nao_e_funcionario_nao_deve_consultar_os_proprios_envios(
         controller, solicitante):
     with pytest.raises(AcessoNegadoError):
         controller.listar_do_funcionario(solicitante)
+
+
+def test_paginacao_20_por_pagina_do_mais_recente_ao_mais_antigo(
+        controller, repo):
+    for dia in range(1, 26):
+        repo.salvar(evidencia(enviada_em=datetime(2026, 11, dia)))
+
+    primeira = controller.listar_do_funcionario(funcionario(), pagina=1)
+    segunda = controller.listar_do_funcionario(funcionario(), pagina=2)
+
+    assert len(primeira.itens) == 20
+    assert len(segunda.itens) == 5
+    assert primeira.total_paginas == segunda.total_paginas == 2
+    assert primeira.total_itens == 25
+    assert [e.enviada_em.day for e in primeira.itens + segunda.itens] == list(
+        range(25, 0, -1))
+
+
+def test_paginacao_conta_so_os_envios_do_proprio_funcionario(controller, repo):
+    for dia in range(1, 21):
+        repo.salvar(evidencia(enviada_em=datetime(2026, 11, dia)))
+    repo.salvar(evidencia(id_funcionario=9))
+
+    resultado = controller.listar_do_funcionario(funcionario())
+
+    assert resultado.total_itens == 20
+    assert resultado.total_paginas == 1
+
+
+def test_pagina_alem_da_ultima_deve_vir_vazia(controller, repo):
+    repo.salvar(evidencia())
+
+    resultado = controller.listar_do_funcionario(funcionario(), pagina=2)
+
+    assert resultado.itens == []
+    assert resultado.total_paginas == 1
