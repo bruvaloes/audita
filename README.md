@@ -85,13 +85,23 @@ O escopo completo está no [Documento de Requisitos](docs/documento_de_requisito
 
 As regras de negócio (RN) de cada requisito estão detalhadas nas seções de [Projeto de baixo nível](#projeto-de-baixo-nível) abaixo e, para as evidências, também em [openspec/changes](openspec/changes).
 
+O diagrama de casos de uso resume quem faz o quê — detalhado em [docs/04-casos-de-uso](docs/04-casos-de-uso/README.md):
+
+![Diagrama de casos de uso](docs/diagramas/casos-de-uso.png)
+
+O Usuário reúne os casos comuns a todo perfil (cadastro, termos, login); o Fiscal, nesta etapa, só se autentica; Funcionário e Gestor estendem o Usuário com os casos de evidência e de contrato, respectivamente.
+
 ## Modelo conceitual
 
 O diagrama de análise identifica as entidades do domínio e suas relações, antes de qualquer decisão de código — veja [docs/05-analise.md](docs/05-analise.md). As entidades centrais são `Usuario`, `Contrato` e `Evidencia`, vinculadas por perfil (quem pode registrar, validar ou gerenciar) e por contrato (toda evidência pertence a um contrato ativo).
 
+![Diagrama de classes de análise](docs/diagramas/classes-analise.png)
+
+Neste estágio as telas (`Boundary`) ainda chamam os controllers (`Control`) diretamente, antes de existir a fachada, e as entidades (`Entity`) são só dados; é a partir daqui que a arquitetura de camadas e os padrões de projeto foram definidos.
+
 ## Arquitetura
 
-O Audita é dividido em camadas, com a dependência sempre de cima para baixo — veja o diagrama completo e a justificativa em [docs/07-arquitetura](docs/07-arquitetura/README.md):
+O Audita é dividido em camadas, com a dependência sempre de cima para baixo — veja a justificativa completa em [docs/07-arquitetura](docs/07-arquitetura/README.md):
 
 - **Fronteira** (`src/fronteira/`): telas de console, só entrada e saída; não tem regra de negócio.
 - **Controle** (`src/controle/`): regras de negócio, controle de acesso, validações e a fachada (com Command).
@@ -100,6 +110,70 @@ O Audita é dividido em camadas, com a dependência sempre de cima para baixo �
 - **Infraestrutura** (`src/infraestrutura/`): as implementações de repositório (memória e SQLite) e as fábricas que as escolhem.
 
 A fronteira só fala com a camada de controle através da fachada; nenhuma tela acessa um controller ou um repositório diretamente.
+
+```mermaid
+flowchart TB
+    subgraph Fronteira
+        UF[UsuarioFronteira]
+        AF[AutenticacaoFronteira]
+        CF[ContratoFronteira]
+        PF[PainelFronteira]
+        RF[RelatorioFronteira]
+    end
+    subgraph Controle
+        FA[FacadeSingletonController]
+        EX[ExecutorComandos]
+        CMD[Comandos<br/>Command · um por operação]
+        UC[UsuarioController]
+        AC[AutenticacaoController]
+        CC[ContratoController]
+        HI[HistoricoAtualizacaoContrato<br/>Memento]
+        RC[RelatorioController]
+        RA[RelatorioAcessos<br/>Template Method · PDF/HTML]
+        CA[ControleAcesso]
+        VA[Validadores]
+    end
+    subgraph Entidade
+        EN[Usuario · Contrato · Evidencia · Acesso<br/>ContratoMemento]
+    end
+    subgraph Persistencia
+        RI[Interfaces dos repositórios]
+        RM[Em memória]
+        RS[SQLite]
+    end
+    LOG[Log de auditoria<br/>Adapter sobre logging]
+
+    Fronteira --> FA
+    FA --> EX
+    EX --> CMD
+    CMD --> UC & AC & CC & RC
+    CC --> HI
+    RC --> CA & RA
+    RA --> RI
+    UC & CC --> VA
+    UC & CC --> CA
+    UC & AC & CC --> RI
+    UC & CC --> LOG
+    UC & AC & CC --> EN
+    RI -.-> RM
+    RI -.-> RS
+```
+
+A fachada centraliza o acesso da fronteira e delega a cada controller; os controllers dependem só das interfaces de repositório (`RI`), nunca das implementações concretas — por isso a troca entre memória e SQLite não exige mudar nenhum controller.
+
+Nesta etapa o Audita é um único processo Python na máquina do usuário, com interface de console — sem servidor, rede ou cliente separado:
+
+```mermaid
+flowchart LR
+    U([Usuário]) --> T[Terminal]
+    T --> P[Processo Python<br/>src/main.py]
+    P --> D[(usuarios.db<br/>contratos.db<br/>evidencias.db<br/>SQLite)]
+    P --> L[/auditoria.log/]
+    P --> R[/relatorios/*.pdf, *.html/]
+    P --> M[(Memória<br/>RAM)]
+```
+
+A escolha entre SQLite e memória acontece uma única vez, ao iniciar o processo (opções 1 ou 2 do menu); não há troca em tempo de execução.
 
 ## Projeto de baixo nível
 
@@ -140,6 +214,12 @@ Cada regra é um validador próprio em `src/controle/validacao/`, e as regras qu
 
 **Termos de Uso e Política de Privacidade.** O cadastro exibe um resumo antes de pedir o aceite, e o texto completo está na opção **2** do menu (`src/fronteira/textos_legais.py`).
 
+O diagrama de classes de projeto mostra o cadastro, a autenticação e o controle de acesso:
+
+![Diagrama de classes de projeto: usuários](docs/diagramas/classes-projeto-usuarios.png)
+
+Cada regra do cadastro (`ValidadorCpf`, `ValidadorSenha` etc.) é uma classe própria que implementa `Validador`; o `ValidadorCadastroUsuario` só percorre a lista e lança a exceção da primeira que falhar — por isso uma regra nova não muda as outras. O mesmo vale para `RegraCadastro`, usada nas validações que cruzam campos. Repositório e fábrica seguem o mesmo modelo para acessos, contratos e evidências, detalhado em [Persistência](#persistência).
+
 ### Autenticação
 
 A opção **3 - Entrar (login)** do menu pede o identificador, a senha e o perfil.
@@ -176,6 +256,16 @@ Renumerar um contrato com evidências é recusado, porque as evidências apontam
 
 O desfazer segue o padrão **Memento**: antes de cada atualização, o `Contrato` gera um `ContratoMemento` com os valores atuais, que o `HistoricoAtualizacaoContrato` guarda até a próxima atualização.
 
+![Diagrama de classes de projeto: contratos](docs/diagramas/classes-projeto-contratos.png)
+
+O `ContratoController` concentra as regras e usa o `ContratoRepositorio` (ISP, dividido em consulta e persistência); o relatório de acessos aparece aqui porque o `RelatorioController` também passa pela fachada, com `RelatorioAcessos` fixando o passo a passo (Template Method) e `RelatorioAcessosPdf` implementando só o formato.
+
+O diagrama abaixo detalha o Command da fachada (um comando por operação, executado pelo `ExecutorComandos`) e o Memento do desfazer:
+
+![Diagrama de classes de projeto: Command e Memento](docs/diagramas/classes-projeto-command-memento.png)
+
+A fachada nunca chama um controller diretamente: monta o comando correspondente (ex.: `AtualizarContratoComando`) e o `ExecutorComandos` o executa, sempre pela mesma interface `Comando[Resultado]`. No `ContratoController`, cada operação que muta o contrato guarda um `ContratoMemento` (`Originator`) no `HistoricoAtualizacaoContrato` (`Caretaker`) antes de persistir; desfazer restaura o memento e limpa o histórico, por isso só há um nível de desfazer.
+
 ### Evidências
 
 O Funcionário registra evidências fotográficas de tarefa, e o Gestor as lista para validação. Cada operação confere a permissão no `EvidenciaController` (RN09.5 e RN10.1 a RN10.4).
@@ -211,6 +301,10 @@ Ao iniciar, o programa pergunta onde guardar os dados:
 - **2 - Em memória:** os dados somem ao encerrar.
 
 Cada entidade tem uma interface de repositório, dividida em consulta e persistência (`ConsultaUsuarios` e `PersistenciaUsuarios`, `ConsultaContratos` e `PersistenciaContratos`), com uma implementação em memória e outra em SQLite. A escolha acontece só no `main.py`; veja o [ADR 0001](docs/adr/0001-persistencia-substituivel.md). Falhas de leitura ou gravação viram `PersistenciaError` e aparecem como `Erro de armazenamento: <motivo>`, sem encerrar o programa.
+
+![Diagrama de classes de projeto: persistência](docs/diagramas/classes-projeto-persistencia.png)
+
+Os controllers (topo) dependem só das interfaces da camada de negócio (`UsuarioRepositorio`, `ContratoRepositorio` etc.), nunca de `UsuarioRepositorioMemoria` ou `UsuarioRepositorioSQLite` diretamente — é essa inversão que permite trocar o mecanismo sem tocar em regra de negócio. Cada mecanismo tem sua `RepositorioFactory` (Factory Method), e o `main.py` é o único lugar que decide qual fábrica usar.
 
 ## Padrões de projeto
 
