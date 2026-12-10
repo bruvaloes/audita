@@ -178,11 +178,15 @@ class EvidenciaController:
         """Lista os envios de evidência do próprio funcionário (RF 12).
 
         RN12.1: o funcionário vem do usuário autenticado, nunca de um
-        parâmetro, para que não seja possível consultar envios de outro.
+        parâmetro, pra não dar para consultar envios de outro.
+        RN12.2: do envio mais recente para o mais antigo; no empate de data
+        e hora, o de id maior, salvo depois, vem primeiro.
         """
         self._controle_acesso.verificar(
             solicitante, Operacao.CONSULTAR_PROPRIOS_ENVIOS)
-        return self._repositorio.listar(id_funcionario=solicitante.id)
+        evidencias = self._repositorio.listar(id_funcionario=solicitante.id)
+        evidencias.sort(key=lambda e: (e.enviada_em, e.id), reverse=True)
+        return evidencias
 
     def buscar_por_id(
         self, solicitante: Usuario | None, id_evidencia: int
