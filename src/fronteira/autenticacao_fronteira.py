@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Callable
 
 from controle.autenticacao_controller import AutenticacaoController
 from entidade.perfil import Perfil
+from excecao.acesso_bloqueado_error import AcessoBloqueadoError
 from excecao.credenciais_invalidas_error import CredenciaisInvalidasError
 from excecao.persistencia_error import PersistenciaError
 from fronteira.painel_fronteira import PainelFronteira
@@ -29,7 +30,7 @@ class AutenticacaoFronteira:
 
         try:
             usuario = self._controller.autenticar(identificador, senha, perfil)
-        except CredenciaisInvalidasError as erro:
+        except (CredenciaisInvalidasError, AcessoBloqueadoError) as erro:
             print(f"\n{erro}")
             return
         except PersistenciaError as erro:
