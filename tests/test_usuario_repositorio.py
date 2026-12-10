@@ -5,6 +5,8 @@ basta incluí-la na fixture `repositorio_implementacao`.
 """
 from datetime import datetime
 
+import sqlite3
+
 import pytest
 
 from entidade.perfil import Perfil
@@ -100,3 +102,63 @@ def test_deve_recusar_cpf_email_ou_login_repetido(
 
     assert len(repositorio_implementacao.listar_todos()) == 1
 
+
+def test_usuario_salvo_comeca_sem_falhas_nem_bloqueio(repositorio_implementacao):
+    salvo = repositorio_implementacao.salvar(novo_usuario())
+
+    lido = repositorio_implementacao.buscar_por_login("maria")
+    assert (lido.tentativas_falhas, lido.bloqueado_ate) == (0, None)
+    assert salvo.id == lido.id
+
+
+def test_deve_atualizar_as_tentativas_de_login(repositorio_implementacao):
+    usuario = repositorio_implementacao.salvar(novo_usuario())
+    usuario.tentativas_falhas = 3
+    usuario.bloqueado_ate = datetime(2026, 12, 10, 14, 45)
+
+    repositorio_implementacao.atualizar_tentativas_login(usuario)
+
+    lido = repositorio_implementacao.buscar_por_cpf("12345678900")
+    assert lido.tentativas_falhas == 3
+    assert lido.bloqueado_ate == datetime(2026, 12, 10, 14, 45)
+    assert (lido.nome, lido.login) == ("Maria", "maria")
+
+
+def test_atualizar_tentativas_de_usuario_inexistente_nao_lanca_erro(
+        repositorio_implementacao):
+    usuario = novo_usuario()
+    usuario.id = 999
+
+    repositorio_implementacao.atualizar_tentativas_login(usuario)
+
+    assert repositorio_implementacao.listar_todos() == []
+
+
+def test_banco_anterior_ao_bloqueio_ganha_as_colunas_do_bloqueio(tmp_path):
+    caminho = str(tmp_path / "antigo.db")
+    with sqlite3.connect(caminho) as conn:
+        conn.execute("""
+        CREATE TABLE usuarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nome TEXT NOT NULL,
+            cpf TEXT UNIQUE NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            login TEXT UNIQUE NOT NULL,
+            senha TEXT NOT NULL,
+            perfil TEXT NOT NULL,
+            ativo BOOLEAN NOT NULL DEFAULT 1,
+            aceite_termos_em TEXT
+        )
+        """)
+        conn.execute(
+            "INSERT INTO usuarios (nome, cpf, email, login, senha, perfil) "
+            "VALUES ('Maria', '12345678900', 'maria@email.com', 'maria', "
+            "'hash', 'GESTOR')")
+
+    repositorio = UsuarioRepositorioSQLite(caminho)
+    antigo = repositorio.buscar_por_login("maria")
+    assert (antigo.tentativas_falhas, antigo.bloqueado_ate) == (0, None)
+
+    antigo.tentativas_falhas = 5
+    repositorio.atualizar_tentativas_login(antigo)
+    assert repositorio.buscar_por_login("maria").tentativas_falhas == 5
