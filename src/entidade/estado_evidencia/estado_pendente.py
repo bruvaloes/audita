@@ -19,7 +19,7 @@ class EstadoPendente(EstadoEvidencia):
         self._decidir(evidencia, SituacaoValidacao.APROVADA, decisao)
 
     def recusar(self, evidencia: "Evidencia", decisao: DecisaoGestor) -> None:
-        if not decisao.justificativa:
+        if not decisao.justificativa or not decisao.justificativa.strip():
             raise JustificativaObrigatoriaError()
         self._decidir(evidencia, SituacaoValidacao.RECUSADA, decisao)
 
