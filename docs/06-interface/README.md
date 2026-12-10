@@ -198,3 +198,28 @@ Opção 10 do painel do Gestor. O PDF é salvo em `relatorios/`, na pasta de exe
 Relatório gerado com sucesso!
 Arquivo salvo em: <pasta de execução>/relatorios/relatorio-acessos_25-11-2026_23-17-12.pdf
 ```
+
+## Tela 8 · Login bloqueado e sessão expirada
+
+Depois de 5 tentativas seguidas com falha para o mesmo usuário, o login fica bloqueado por 15 minutos, mesmo com a senha correta (RN02.4). As cinco primeiras falhas mostram `Credenciais inválidas`, e a sexta tentativa mostra o bloqueio e volta ao menu principal:
+
+```
+--- Login ---
+Login, CPF (só números) ou e-mail: > maria
+Senha: > *********
+Perfis disponíveis: GESTOR, FISCAL, FUNCIONARIO
+Perfil: > GESTOR
+
+Acesso bloqueado temporariamente após tentativas com falha; tente novamente após as 13:49
+```
+
+Com 30 minutos ou mais sem interação no painel, a próxima ação escolhida não é executada, e a tela volta ao login (RN02.5). `0 - Sair` continua saindo do painel normalmente.
+
+```
+Escolha uma opção: > 1
+
+Sessão expirada após 30 minutos sem interação. Entre novamente.
+
+--- Login ---
+Login, CPF (só números) ou e-mail: >
+```

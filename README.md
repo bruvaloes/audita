@@ -59,6 +59,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 
 - Cadastro e listagem de usuários, com validação de login, senha, CPF, e-mail e perfil, e aceite dos Termos de Uso.
 - Login por login, CPF ou e-mail, com senha e perfil, e registro de cada tentativa de acesso (veja [Autenticação](#autenticação)).
+- Bloqueio do login por 15 minutos após 5 falhas seguidas e expiração da sessão após 30 minutos sem interação (veja [Autenticação](#autenticação)).
 - Controle de acesso por perfil nos controllers e painel por perfil.
 - CRUD de contratos e vínculo de fiscais e funcionários (veja [Contratos](#contratos)).
 - Registro, listagem e validação (aprovar ou recusar) de evidências fotográficas de tarefa, com Chain of Responsibility e State (veja [Evidências](#evidências)).
@@ -70,7 +71,6 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 
 **Planejado**
 
-- Bloqueio após tentativas de login falhas e expiração de sessão.
 - Consulta dos próprios envios de evidência pelo funcionário e notificação ao preposto.
 
 ## Requisitos
@@ -229,6 +229,8 @@ A opção **3 - Entrar (login)** do menu pede o identificador, a senha e o perfi
 | RN02.1 | O identificador é o login, o CPF (com ou sem pontuação) ou o e-mail (qualquer texto com `@`, sem diferenciar maiúsculas de minúsculas). A senha é sempre exigida e conferida pelo hash. |
 | RN02.2 | O perfil informado deve ser o do cadastro. |
 | RN02.3 | Qualquer falha mostra apenas `Credenciais inválidas` (`CredenciaisInvalidasError`), sem revelar o motivo. |
+| RN02.4 | Depois de 5 falhas seguidas do mesmo usuário, o login fica bloqueado por 15 minutos, mesmo com a senha correta (`AcessoBloqueadoError`, com o horário em que o bloqueio termina). O sucesso zera o contador, e a tentativa durante o bloqueio não prolonga o bloqueio. O contador e o fim do bloqueio ficam no usuário (`tentativas_falhas` e `bloqueado_ate`), também no SQLite. |
+| RN02.5 | Com 30 minutos ou mais sem interação, a próxima ação do painel não é executada e a tela volta ao login. |
 | RN02.6 | Usuário inativo não autentica. |
 
 Em caso de sucesso, abre o painel do perfil, que mostra só as ações que o perfil pode executar.
@@ -237,7 +239,7 @@ Em caso de sucesso, abre o painel do perfil, que mostra só as ações que o per
 
 O painel do Gestor oferece "Listar usuários" e as ações de contrato. As demais funcionalidades se registram no painel (`PainelFronteira.registrar`) quando forem implementadas.
 
-**Registro de acessos.** Toda tentativa, com sucesso ou falha, grava exatamente um `Acesso` (`AcessoRepositorio`, em memória ou SQLite, tabela `acessos`) com o usuário, o perfil informado, a data e hora e o `ResultadoAcesso` (`SUCESSO`, `CREDENCIAIS_INVALIDAS` ou `BLOQUEADO`; este último só será gerado quando o bloqueio por tentativas for implementado). Quando nenhum usuário é identificado, o usuário fica vazio. O texto digitado como identificador não é guardado. Se o registro falhar, o login não é concedido.
+**Registro de acessos.** Toda tentativa, com sucesso ou falha, grava exatamente um `Acesso` (`AcessoRepositorio`, em memória ou SQLite, tabela `acessos`) com o usuário, o perfil informado, a data e hora e o `ResultadoAcesso` (`SUCESSO`, `CREDENCIAIS_INVALIDAS` ou `BLOQUEADO`, quando a tentativa acontece durante o bloqueio). Quando nenhum usuário é identificado, o usuário fica vazio. O texto digitado como identificador não é guardado. Se o registro falhar, o login não é concedido.
 
 ### Contratos
 
@@ -289,7 +291,7 @@ A situação da evidência (`PENDENTE`, `APROVADA`, `RECUSADA`) segue o padrão 
 
 ### Relatório de acessos
 
-No painel do Gestor, **Gerar relatório de acessos** cria um PDF ou HTML, à escolha, com as estatísticas das tentativas de login: o total, os sucessos e as falhas, a quantidade por resultado (`SUCESSO`, `CREDENCIAIS_INVALIDAS` e `BLOQUEADO`, este sempre 0 nesta etapa) e por perfil informado. Datas e horários saem em `dd/mm/aaaa hh:mm`. O arquivo é salvo em `relatorios/`, na pasta de execução, e a tela mostra o caminho. Fiscal e Funcionário não veem a opção, e o `RelatorioController` responde `Acesso negado` se ela for acionada por eles.
+No painel do Gestor, **Gerar relatório de acessos** cria um PDF ou HTML, à escolha, com as estatísticas das tentativas de login: o total, os sucessos e as falhas, a quantidade por resultado (`SUCESSO`, `CREDENCIAIS_INVALIDAS` e `BLOQUEADO`) e por perfil informado. Datas e horários saem em `dd/mm/aaaa hh:mm`. O arquivo é salvo em `relatorios/`, na pasta de execução, e a tela mostra o caminho. Fiscal e Funcionário não veem a opção, e o `RelatorioController` responde `Acesso negado` se ela for acionada por eles.
 
 O relatório segue o padrão **Template Method**: a classe abstrata `RelatorioAcessos` fixa o passo a passo (coletar, calcular, formatar e salvar), e `RelatorioAcessosPdf`/`RelatorioAcessosHtml` implementam só o formato. Outro formato é uma nova subclasse, sem mudar as existentes.
 
