@@ -172,6 +172,18 @@ class EvidenciaController:
             total_itens=total_itens,
         )
 
+    def listar_do_funcionario(
+        self, solicitante: Usuario | None
+    ) -> list[Evidencia]:
+        """Lista os envios de evidência do próprio funcionário (RF 12).
+
+        RN12.1: o funcionário vem do usuário autenticado, nunca de um
+        parâmetro, para que não seja possível consultar envios de outro.
+        """
+        self._controle_acesso.verificar(
+            solicitante, Operacao.CONSULTAR_PROPRIOS_ENVIOS)
+        return self._repositorio.listar(id_funcionario=solicitante.id)
+
     def buscar_por_id(
         self, solicitante: Usuario | None, id_evidencia: int
     ) -> Evidencia | None:
