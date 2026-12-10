@@ -58,7 +58,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 **Implementado**
 
 - Cadastro e listagem de usuários, com validação de login, senha, CPF, e-mail e perfil, e aceite dos Termos de Uso.
-- Login por login, CPF ou e-mail, com senha e perfil, e registro de cada tentativa de acesso (veja [Autenticação](#autenticação)).
+- Login por login, CPF ou e-mail, com senha e perfil, bloqueio temporário após falhas seguidas, expiração de sessão por inatividade e registro de cada tentativa de acesso (veja [Autenticação](#autenticação)).
 - Controle de acesso por perfil nos controllers e painel por perfil.
 - CRUD de contratos e vínculo de fiscais e funcionários (veja [Contratos](#contratos)).
 - Registro, listagem e validação (aprovar ou recusar) de evidências fotográficas de tarefa, com Chain of Responsibility e State (veja [Evidências](#evidências)).
@@ -70,7 +70,6 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 
 **Planejado**
 
-- Bloqueio após tentativas de login falhas e expiração de sessão.
 - Consulta dos próprios envios de evidência pelo funcionário e notificação ao preposto.
 
 ## Requisitos
@@ -202,7 +201,7 @@ Ao cadastrar um usuário, a aplicação valida os campos e informa qual regra fo
 
 Letras acentuadas não contam como maiúscula ou minúscula, e espaço não conta como caractere especial. A senha é guardada apenas como hash Argon2id, com salt próprio por senha, e nunca em texto aberto. A recuperação de senha não faz parte do escopo.
 
-> **Bancos antigos.** Um `usuarios.db` criado antes do hash guarda as senhas em texto aberto e essas senhas não passam na verificação do hash. Apague o arquivo e cadastre os usuários de novo (o `.db` fica fora do Git).
+> **Bancos antigos.** Um `usuarios.db` criado antes do hash guarda as senhas em texto aberto e essas senhas não passam na verificação do hash; criado antes do bloqueio de login (RN02.4), não tem as colunas `tentativas_falhas` e `bloqueado_ate`. Nos dois casos, apague o arquivo e cadastre os usuários de novo (o `.db` fica fora do Git).
 
 **Exceções.** Todas as regras do cadastro usam exceções próprias, definidas em `src/excecao/`, e a tela de cadastro exibe a mensagem correspondente sem encerrar o programa:
 
@@ -229,6 +228,8 @@ A opção **3 - Entrar (login)** do menu pede o identificador, a senha e o perfi
 | RN02.1 | O identificador é o login, o CPF (com ou sem pontuação) ou o e-mail (qualquer texto com `@`, sem diferenciar maiúsculas de minúsculas). A senha é sempre exigida e conferida pelo hash. |
 | RN02.2 | O perfil informado deve ser o do cadastro. |
 | RN02.3 | Qualquer falha mostra apenas `Credenciais inválidas` (`CredenciaisInvalidasError`), sem revelar o motivo. |
+| RN02.4 | Após 5 falhas seguidas para o mesmo usuário, o login fica bloqueado por 15 minutos, mesmo com a senha correta (`AcessoBloqueadoError`, gera um `Acesso` com resultado `BLOQUEADO`). O contador zera só em um login bem-sucedido. |
+| RN02.5 | A sessão expira após 30 minutos sem interação; a próxima ação escolhida no painel encerra a sessão em vez de executar. |
 | RN02.6 | Usuário inativo não autentica. |
 
 Em caso de sucesso, abre o painel do perfil, que mostra só as ações que o perfil pode executar.
