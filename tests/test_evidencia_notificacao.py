@@ -1,5 +1,5 @@
 """Testes da notificação da decisão sobre uma evidência com o padrão
-Observer (RF 11, Issue #137).
+Observer (RF 11).
 
 Confere que o EvidenciaController avisa os observadores registrados na
 aprovação e na recusa, nos repositórios em memória e SQLite, e que ninguém é
