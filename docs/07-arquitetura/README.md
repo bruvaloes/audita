@@ -21,6 +21,9 @@ flowchart TB
         AC[AutenticacaoController]
         CC[ContratoController]
         HI[HistoricoAtualizacaoContrato<br/>Memento]
+        EC[EvidenciaController<br/>Subject do Observer]
+        VE[ValidadorEvidencia<br/>Chain of Responsibility]
+        OB[ObservadorEvidencia<br/>console · memória]
         RC[RelatorioController]
         RA[RelatorioAcessos<br/>Template Method · PDF]
         CA[ControleAcesso]
@@ -28,6 +31,7 @@ flowchart TB
     end
     subgraph Entidade
         EN[Usuario · Contrato · Evidencia · Acesso<br/>ContratoMemento]
+        ES[EstadoEvidencia<br/>State · Pendente/Aprovada/Recusada]
     end
     subgraph Persistencia
         RI[Interfaces dos repositórios]
@@ -48,9 +52,14 @@ flowchart TB
     UC & AC & CC --> RI
     UC & CC --> LOG
     UC & AC & CC --> EN
+    EC --> VE & OB
+    EC --> CA & RI & LOG & EN
+    EN --> ES
     RI -.-> RM
     RI -.-> RS
 ```
+
+`EvidenciaController` (RF 09 a RF 12) ainda não tem tela nem comando na fachada — é chamado só pelos testes, por isso não sai nenhuma seta de `Fronteira` nem de `CMD` até ele no diagrama.
 
 | Camada | Responsabilidade | Pacote |
 |--------|------------------|--------|
@@ -100,14 +109,14 @@ Numeração do documento de requisitos, por categoria.
 | Requisito | Como é atendido | Situação |
 |-----------|-----------------|----------|
 | NF001 · Mensagens de validação com campo e regra | Cada regra tem sua exceção, com mensagem que cita o campo e a regra; a fronteira só exibe a mensagem | Atendido (RF 01 e RF 04) |
-| NF002 · Registrar evidência em até 5 toques | Depende do RF 09 | Versão futura |
+| NF002 · Registrar evidência em até 5 toques | `EvidenciaController.registrar` (RF 09) existe, mas sem tela de console para o Funcionário | Versão futura |
 
 ### Confiabilidade
 
 | Requisito | Como é atendido | Situação |
 |-----------|-----------------|----------|
 | NF001 · Persistência dos dados | Repositórios atrás de interface, com os mecanismos em memória e SQLite escolhidos no início (ADR 0001); falhas de E/S viram `PersistenciaError`, tratadas na fronteira | Atendido |
-| NF002 · Envio de evidência sem dados pela metade | Depende do RF 09 | Versão futura |
+| NF002 · Envio de evidência sem dados pela metade | `EvidenciaController.registrar` grava o registro num único `salvar`; valida antes, então não existe um estado parcial entre a validação e a gravação | Atendido |
 | NF003 · Backup e recuperação | Fora do escopo desta etapa | Versão futura |
 
 ### Desempenho
@@ -115,7 +124,7 @@ Numeração do documento de requisitos, por categoria.
 | Requisito | Como é atendido | Situação |
 |-----------|-----------------|----------|
 | NF001 · Resposta em até 1 s no volume de referência | Operações sobre listas curtas (até 100 usuários e 50 contratos), com paginação de 20 itens e consultas por chave única indexada no SQLite | Atendido; verificado por `tests/test_desempenho.py` (100 usuários e 50 contratos, 100 execuções de cada operação, nos dois mecanismos) |
-| NF002 · Tempo de envio da foto | Depende do RF 09 | Versão futura |
+| NF002 · Tempo de envio da foto | Depende de uma tela de console para o Funcionário, que ainda não existe | Versão futura |
 | NF003 · Usuários simultâneos | A aplicação é de console, com um usuário por vez | Versão futura |
 
 ### Segurança
@@ -124,7 +133,7 @@ Numeração do documento de requisitos, por categoria.
 |-----------|-----------------|----------|
 | NF001 · Autenticação segura | Senha só como hash Argon2id (`HashSenhaArgon2`), com salt por senha; senha conferida mesmo quando o usuário não existe | Atendido |
 | NF002 · Comunicação criptografada | Não há tráfego de rede nesta etapa | Versão futura |
-| NF003 · Controle de acesso no servidor | `ControleAcesso` conferido nos controllers (inclusive no `RelatorioController`), com a matriz perfil × operação (`PERMISSOES_PADRAO`), e não só no menu; sem login, tudo é negado | Atendido |
+| NF003 · Controle de acesso no servidor | `ControleAcesso` conferido nos controllers (inclusive no `RelatorioController` e no `EvidenciaController`), com a matriz perfil × operação (`PERMISSOES_PADRAO`), e não só no menu; sem login, tudo é negado | Atendido |
 | NF004 · Log de auditoria imutável | `LogAuditoria` só tem `registrar` e `listar`; `RegistroLog` é imutável (`frozen`); escrita com `flush` imediato; data e hora em dd/mm/aaaa hh:mm:ss | Atendido |
 
 ### Adequação a padrões

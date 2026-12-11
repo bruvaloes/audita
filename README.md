@@ -62,7 +62,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 - Bloqueio do login por 15 minutos após 5 falhas seguidas e expiração da sessão após 30 minutos sem interação (veja [Autenticação](#autenticação)).
 - Controle de acesso por perfil nos controllers e painel por perfil.
 - CRUD de contratos e vínculo de fiscais e funcionários (veja [Contratos](#contratos)).
-- Registro, listagem e validação (aprovar ou recusar) de evidências fotográficas de tarefa, com Chain of Responsibility e State (veja [Evidências](#evidências)).
+- Registro, listagem, validação (aprovar ou recusar) e consulta dos próprios envios de evidências fotográficas de tarefa, com Chain of Responsibility, State e Observer (notificação ao preposto); ainda sem tela de console (veja [Evidências](#evidências)).
 - Log de auditoria e fachada única, com a contagem de entidades cadastradas (veja [Fachada e log de auditoria](#fachada-e-log-de-auditoria)).
 - Relatório de acessos em PDF ou HTML, com Template Method (veja [Relatório de acessos](#relatório-de-acessos)).
 - Fachada com Command: cada operação é um comando executado pelo `ExecutorComandos`.
@@ -71,7 +71,7 @@ A validação manual das evidências (aprovar ou recusar) e a notificação ao p
 
 **Planejado**
 
-- Consulta dos próprios envios de evidência pelo funcionário e notificação ao preposto.
+- Tela de console para o Funcionário registrar e consultar evidências, e para o Gestor listá-las e validá-las (`EvidenciaController` já existe, mas ainda não tem fronteira nem comando na fachada).
 
 ## Requisitos
 
@@ -160,6 +160,8 @@ flowchart TB
 ```
 
 A fachada centraliza o acesso da fronteira e delega a cada controller; os controllers dependem só das interfaces de repositório (`RI`), nunca das implementações concretas — por isso a troca entre memória e SQLite não exige mudar nenhum controller.
+
+Este diagrama não mostra o `EvidenciaController` nem os padrões Chain of Responsibility, State e Observer: eles ainda não são alcançados pela fachada nem por nenhuma tela (veja a nota em [Evidências](#evidências)). A versão completa, com esses componentes, está em [docs/07-arquitetura](docs/07-arquitetura/README.md).
 
 Nesta etapa o Audita é um único processo Python na máquina do usuário, com interface de console — sem servidor, rede ou cliente separado:
 
@@ -270,19 +272,22 @@ A fachada nunca chama um controller diretamente: monta o comando correspondente 
 
 ### Evidências
 
-O Funcionário registra evidências fotográficas de tarefa, e o Gestor as lista para validação. Cada operação confere a permissão no `EvidenciaController` (RN09.5 e RN10.1 a RN10.4).
+O Funcionário registra evidências fotográficas de tarefa e consulta os próprios envios, e o Gestor as lista para validação. Cada operação confere a permissão no `EvidenciaController` (RN09.5 e RN10.1 a RN10.4).
 
 | Operação | Regras principais |
 |----------|-------------------|
 | Registrar (RF 09) | Nome da tarefa (até 100, obrigatório) e descrição opcional (até 255); foto obrigatória, JPG/JPEG/PNG, até 5 MB e mínimo 1024x768; contrato deve existir, estar `ATIVO` e ter o Funcionário vinculado. Nasce `PENDENTE`. |
 | Listar (RF 10) | Pendentes primeiro, da mais antiga para a mais recente, com filtro por contrato, funcionário e situação, 20 por página. |
 | Validar: aprovar ou recusar (RF 11) | Só o Gestor decide, e só uma evidência `PENDENTE`; recusar exige justificativa (não vazia nem só espaços). |
-
-A consulta dos próprios envios pelo Funcionário (RF 12) ainda não foi implementada — veja [Status atual](#status-atual).
+| Consultar os próprios envios (RF 12) | Só as evidências do próprio Funcionário, mais recentes primeiro, 20 por página. |
 
 O registro segue o padrão **Chain of Responsibility**: cada regra (dados da tarefa, foto obrigatória, formato, tamanho, resolução e contrato disponível) é um handler encadeado em `src/controle/validacao/evidencia/`, que recusa ou passa o pedido ao próximo — veja o [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md).
 
 A situação da evidência (`PENDENTE`, `APROVADA`, `RECUSADA`) segue o padrão **State**: cada situação é uma classe em `src/entidade/estado_evidencia/`, que sabe para quais situações pode transicionar e garante a justificativa na recusa mesmo fora do controller — veja o [ADR 0007](docs/adr/0007-state-situacao-evidencia.md).
+
+Ao decidir uma evidência, o `EvidenciaController` avisa o preposto (e qualquer outro interessado registrado) pelo padrão **Observer**, sem conhecer quem recebe o aviso — veja o [ADR 0008](docs/adr/0008-observer-decisao-evidencia.md).
+
+`EvidenciaController` ainda não está ligado a uma tela de console nem à fachada: as regras acima são cobertas por testes, mas só são alcançáveis pela aplicação quando essa integração for feita (veja a auditoria de padrões em [docs/08-projeto.md §3.1](docs/08-projeto.md#31-auditoria-de-padrões-pendentes-sprint-6-28)).
 
 ### Fachada e log de auditoria
 
@@ -322,6 +327,7 @@ A lista completa, com a classe de cada padrão e para que serve, está na tabela
 | Memento | `ContratoMemento` / `HistoricoAtualizacaoContrato` |
 | Chain of Responsibility | `src/controle/validacao/evidencia/` |
 | State | `src/entidade/estado_evidencia/` |
+| Observer | `src/controle/notificacao/` |
 
 Veja a [tabela completa e a auditoria de cada padrão](docs/08-projeto.md#3-padrões-e-princípios-usados).
 
