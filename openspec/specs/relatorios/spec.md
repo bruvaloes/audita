@@ -36,3 +36,11 @@ As datas e os horários do relatório SHALL seguir o formato dd/mm/aaaa hh:mm, e
 - **WHEN** o relatório é gerado
 - **THEN** a data de geração e o período dos acessos aparecem em dd/mm/aaaa hh:mm
 - **AND** nenhuma data aparece em formato ISO
+
+### Requirement: Novos formatos de relatório
+
+A estrutura do relatório SHALL permitir acrescentar outros formatos, como HTML, sem alterar a classe abstrata nem os formatos existentes.
+
+#### Scenario: Novo formato
+- **WHEN** um novo formato de relatório é criado
+- **THEN** ele é uma nova subclasse que implementa só a formatação e a extensão do arquivo
