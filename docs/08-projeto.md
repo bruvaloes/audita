@@ -256,6 +256,8 @@ classDiagram
 
 A fachada concentra o acesso da fronteira aos controllers ([ADR 0002](adr/0002-fachada-unica.md)). A permissão é conferida nos controllers, e o log de auditoria só aceita acrescentar e consultar registros.
 
+Este diagrama é anterior ao `EvidenciaController` e aos três padrões da Sprint 6 (Chain of Responsibility, State e Observer — [ADR 0006](adr/0006-chain-of-responsibility-evidencia.md), [ADR 0007](adr/0007-state-situacao-evidencia.md), [ADR 0008](adr/0008-observer-decisao-evidencia.md)); eles aparecem no [diagrama C4 de componentes](10-diagrama-c4.md), não aqui.
+
 ### Persistência em camadas
 
 ![Diagrama de classes de projeto: camadas de negócio e de infraestrutura](diagramas/classes-projeto-persistencia.png)
@@ -334,8 +336,30 @@ Tabela preenchida a cada sprint, conforme os padrões entram no código.
 | Adapter (GoF) | `src/log/log_auditoria_adapter.py` (`LogAuditoriaAdapter`) | Isolar a biblioteca `logging` atrás da interface `LogAuditoria` |
 | Repository (GoF) | `src/negocio/usuario_repositorio.py`, `src/negocio/contrato_repositorio.py`, `src/negocio/evidencia_repositorio.py`, `src/negocio/acesso_repositorio.py` | Separar a regra de negócio do mecanismo de persistência; qualquer implementação (memória ou SQLite) é substituível sem alterar os controllers |
 | Factory Method (GoF) | `src/infraestrutura/repositorio_factory.py` (`RepositorioFactory`, `RepositorioFactoryMemoria`, `RepositorioFactorySQLite`); instanciado em `src/main.py` | Encapsular a criação da implementação concreta; a escolha do mecanismo (memória ou SQLite) não vaza para os controllers |
-| Template Method (GoF) | `src/controle/relatorio/relatorio_acessos.py` (`RelatorioAcessos`); subclasse `relatorio_acessos_pdf.py` | Definir o esqueleto da geração do relatório uma vez (`gerar`) e variar apenas a renderização (`_formatar`) por subclasse |
+| Template Method (GoF) | `src/controle/relatorio/relatorio_acessos.py` (`RelatorioAcessos`); subclasses `relatorio_acessos_pdf.py` e `relatorio_acessos_html.py` | Definir o esqueleto da geração do relatório uma vez (`gerar`) e variar apenas a renderização (`_formatar`) por subclasse — a #119 somou o segundo formato sem mudar a classe base |
 | Command (GoF) | `src/controle/comando/` (`Comando`, `ExecutorComandos` e um comando concreto por operação); montado pela `FacadeSingletonController` | Encapsular cada operação da fachada em um objeto com o receptor e os dados do pedido, e passar todas pelo mesmo executor |
 | Memento (GoF) | `src/entidade/contrato_memento.py` (`ContratoMemento`), `Contrato` (originator) e `src/controle/historico_atualizacao_contrato.py` (caretaker); usado pelo `ContratoController` | Desfazer a última atualização de contrato sem expor nem compartilhar o estado interno do `Contrato` |
+| Chain of Responsibility (GoF) | `src/controle/validacao/evidencia/` (`ValidadorEvidencia` e os handlers concretos); usado pelo `EvidenciaController` | Validar o envio de uma evidência em etapas sequenciais, parando na primeira regra que falhar ([ADR 0006](adr/0006-chain-of-responsibility-evidencia.md)) |
+| State (GoF) | `src/entidade/estado_evidencia/` (`EstadoEvidencia`, `EstadoPendente`, `EstadoAprovada` e `EstadoRecusada`); `Evidencia` (context), usada pelo `EvidenciaController` | Cada situação da evidência decide se aceita aprovar ou recusar, e a decisão do gestor fica definitiva sem `if` sobre a situação no controller ([ADR 0007](adr/0007-state-situacao-evidencia.md)) |
+| Observer (GoF) | `src/controle/notificacao/` (`ObservadorEvidencia` e os observadores concretos); `EvidenciaController` (subject) | Avisa o preposto (e qualquer outro observador registrado) quando o gestor aprova ou recusa uma evidência (RF 11), sem o controller conhecer quem recebe o aviso ([ADR 0008](adr/0008-observer-decisao-evidencia.md)) |
 
-A tabela cobre todos os padrões implementados até a Sprint 5.
+A tabela cobre todos os padrões implementados até a Sprint 6.
+
+### 3.1 Auditoria de padrões pendentes (Sprint 6, #28)
+
+Antes da entrega final, cada padrão da tabela acima foi reconferido contra a própria ADR (quando existe) e contra a composição em `src/main.py`, para garantir que está de fato instanciado e acessível pela aplicação, não só presente no código:
+
+| Padrão | Onde é instanciado em `main.py` | Situação |
+|--------|----------------------------------|----------|
+| Facade / Singleton | `FacadeSingletonController(ReceptoresFachada(...))` | OK — sem aliases nem propriedades expostas (#118, #120) |
+| Adapter | `RepositorioFactorySQLite.criar_log_auditoria()` → `LogAuditoriaAdapter` | OK — usado de fato no modo SQLite, não é código morto |
+| Factory Method | `RepositorioFactoryMemoria` / `RepositorioFactorySQLite`, escolhidas pelo menu inicial | OK |
+| Repository + ISP/DIP | Instâncias devolvidas por `factory.criar_todos()` | OK |
+| Template Method | `relatorio_acessos_pdf.py` e `relatorio_acessos_html.py`, escolhidos por `RelatorioController` | OK — corrigida a linha da tabela, que só citava o PDF |
+| Command | `ExecutorComandos`, usado por todo método da fachada | OK |
+| Memento | `HistoricoAtualizacaoContrato`, dentro do `ContratoController` | OK |
+| Chain of Responsibility | `ValidadorEvidencia`, usado só por `EvidenciaController` | **Desconectado** — `EvidenciaController` não é instanciado em `main.py`; só os testes o chamam |
+| State | `EstadoEvidencia`, usado só por `Evidencia`/`EvidenciaController` | **Desconectado** — mesma causa: sem `EvidenciaController` na composição, o estado nunca entra em jogo fora dos testes |
+| Observer | `ObservadorEvidencia`, registrado só nos testes de `EvidenciaController` | **Desconectado** — sem `EvidenciaController` em `main.py`, não há quem registre um observador de verdade |
+
+O ajuste do Template Method (linha que só citava o PDF) segue valendo. A reconferência pós-#29 achou um padrão incompleto: os três padrões novos da Sprint 6 (Chain of Responsibility, State, Observer) têm `EvidenciaController` com cobertura de testes completa, mas esse controller nunca é instanciado em `main.py` nem tem tela ou comando de fachada — o RF 09 a RF 12 existem na regra de negócio, mas não são alcançáveis pela aplicação em execução. Ficam como trabalho futuro (fora do escopo desta issue, que é só de documentação).

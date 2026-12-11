@@ -10,7 +10,17 @@ from excecao.persistencia_error import (
     LeituraPersistenciaError,
 )
 
-COLUNAS_USUARIO = "id, nome, cpf, email, login, senha, perfil, ativo, aceite_termos_em"
+COLUNAS_USUARIO = (
+    "id, nome, cpf, email, login, senha, perfil, ativo, aceite_termos_em, "
+    "tentativas_falhas, bloqueado_ate"
+)
+
+# Colunas do bloqueio por tentativas (RN02.4), acrescentadas a bancos
+# criados antes delas.
+COLUNAS_BLOQUEIO = {
+    "tentativas_falhas": "INTEGER NOT NULL DEFAULT 0",
+    "bloqueado_ate": "TEXT",
+}
 
 
 class UsuarioRepositorioSQLite(UsuarioRepositorio):
@@ -39,14 +49,26 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
             senha TEXT NOT NULL,
             perfil TEXT NOT NULL,
             ativo BOOLEAN NOT NULL DEFAULT 1,
-            aceite_termos_em TEXT
+            aceite_termos_em TEXT,
+            tentativas_falhas INTEGER NOT NULL DEFAULT 0,
+            bloqueado_ate TEXT
         )
         """
         try:
             with self._conectar() as conn:
                 conn.execute(query)
+                self._incluir_colunas_bloqueio(conn)
         except sqlite3.Error as e:
             raise ConexaoPersistenciaError(f"Erro ao criar tabela no banco: {e}") from e
+
+    @staticmethod
+    def _incluir_colunas_bloqueio(conn: sqlite3.Connection) -> None:
+        existentes = {
+            coluna[1] for coluna in conn.execute("PRAGMA table_info(usuarios)")
+        }
+        for nome, tipo in COLUNAS_BLOQUEIO.items():
+            if nome not in existentes:
+                conn.execute(f"ALTER TABLE usuarios ADD COLUMN {nome} {tipo}")
 
     def salvar(self, usuario: Usuario) -> Usuario:
         query = """
@@ -70,6 +92,23 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
                 return usuario
         except sqlite3.Error as e:
             raise EscritaPersistenciaError(f"Erro ao salvar usuário no banco: {e}") from e
+
+    def atualizar_tentativas_login(self, usuario: Usuario) -> None:
+        query = """
+        UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ?
+        WHERE id = ?
+        """
+        try:
+            with self._conectar() as conn:
+                conn.execute(query, (
+                    usuario.tentativas_falhas,
+                    self._formatar_data(usuario.bloqueado_ate),
+                    usuario.id,
+                ))
+        except sqlite3.Error as e:
+            raise EscritaPersistenciaError(
+                f"Erro ao atualizar as tentativas de login no banco: {e}"
+            ) from e
 
     def listar_todos(self) -> list[Usuario]:
         query = f"SELECT {COLUNAS_USUARIO} FROM usuarios"
@@ -116,7 +155,9 @@ class UsuarioRepositorioSQLite(UsuarioRepositorio):
             senha_hash=row[5],
             perfil=Perfil(row[6]),
             ativo=bool(row[7]),
-            aceite_termos_em=self._ler_data(row[8])
+            aceite_termos_em=self._ler_data(row[8]),
+            tentativas_falhas=row[9],
+            bloqueado_ate=self._ler_data(row[10]),
         )
 
     @staticmethod

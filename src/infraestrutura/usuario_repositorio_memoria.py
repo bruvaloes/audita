@@ -29,6 +29,13 @@ class UsuarioRepositorioMemoria(UsuarioRepositorio):
     def buscar_por_email(self, email: str) -> Usuario | None:
         return self._buscar(lambda usuario: usuario.email == email)
 
+    def atualizar_tentativas_login(self, usuario: Usuario) -> None:
+        guardado = self._usuarios.get(usuario.id)
+        if guardado is None:
+            return
+        guardado.tentativas_falhas = usuario.tentativas_falhas
+        guardado.bloqueado_ate = usuario.bloqueado_ate
+
     def _recusar_duplicado(self, usuario: Usuario) -> None:
         """Mesma garantia do UNIQUE do SQLite em CPF, e-mail e login."""
         if self.buscar_por_cpf(usuario.cpf):
