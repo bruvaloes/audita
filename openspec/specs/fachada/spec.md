@@ -8,7 +8,7 @@ Oferecer à camada de fronteira um ponto único de acesso aos controllers e a co
 
 ### Requirement: Fachada única
 
-O sistema SHALL oferecer uma fachada única, com uma só instância, que concentra o acesso da camada de fronteira aos controllers de autenticação, de usuários e de contratos.
+O sistema SHALL oferecer uma fachada única, com uma só instância, que concentra o acesso da camada de fronteira aos controllers de autenticação, de usuários, de contratos e de relatórios.
 
 #### Scenario: Instância única
 - **WHEN** a fachada é obtida mais de uma vez
@@ -37,3 +37,23 @@ A fachada SHALL informar a quantidade de entidades cadastradas: o total e a de c
 #### Scenario: Consulta pelo menu principal
 - **WHEN** o usuário escolhe "Ver quantidade de entidades cadastradas" no menu principal, sem login
 - **THEN** o sistema exibe a quantidade de usuários, de contratos, de evidências e o total
+
+### Requirement: Fachada baseada em Command
+
+Toda operação de negócio exposta pela fachada SHALL ser encapsulada em um `Comando` e executada por um único `ExecutorComandos`. A fachada NÃO SHALL conter regra de negócio própria nem alias de métodos dos controllers: cada método monta o comando da operação e o entrega ao executor, e os controllers continuam conferindo as permissões, como receptores do comando.
+
+#### Scenario: Toda operação passa pelo executor
+- **WHEN** a fronteira pede qualquer operação da fachada (usuário, contrato, relatório ou contagem)
+- **THEN** a fachada monta o comando correspondente e devolve o resultado da execução pelo `ExecutorComandos`
+
+#### Scenario: Sem aliases
+- **WHEN** a fachada é inspecionada
+- **THEN** ela não expõe métodos que só repassam para outro método dela mesma
+
+### Requirement: Comando de desfazer a última atualização de contrato
+
+A fachada SHALL oferecer uma operação para desfazer a última atualização de contrato, executada como um comando pelo `ExecutorComandos`, delegando ao `ContratoController`.
+
+#### Scenario: Desfazer pela fachada
+- **WHEN** a fronteira pede à fachada para desfazer a última atualização de contrato
+- **THEN** a fachada executa o comando correspondente e devolve o contrato restaurado
