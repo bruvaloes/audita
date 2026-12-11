@@ -256,6 +256,8 @@ classDiagram
 
 A fachada concentra o acesso da fronteira aos controllers ([ADR 0002](adr/0002-fachada-unica.md)). A permissão é conferida nos controllers, e o log de auditoria só aceita acrescentar e consultar registros.
 
+Este diagrama é anterior ao `EvidenciaController` e aos três padrões da Sprint 6 (Chain of Responsibility, State e Observer — [ADR 0006](adr/0006-chain-of-responsibility-evidencia.md), [ADR 0007](adr/0007-state-situacao-evidencia.md), [ADR 0008](adr/0008-observer-decisao-evidencia.md)); eles aparecem no [diagrama C4 de componentes](10-diagrama-c4.md), não aqui.
+
 ### Persistência em camadas
 
 ![Diagrama de classes de projeto: camadas de negócio e de infraestrutura](diagramas/classes-projeto-persistencia.png)
@@ -356,6 +358,8 @@ Antes da entrega final, cada padrão da tabela acima foi reconferido contra a pr
 | Template Method | `relatorio_acessos_pdf.py` e `relatorio_acessos_html.py`, escolhidos por `RelatorioController` | OK — corrigida a linha da tabela, que só citava o PDF |
 | Command | `ExecutorComandos`, usado por todo método da fachada | OK |
 | Memento | `HistoricoAtualizacaoContrato`, dentro do `ContratoController` | OK |
+| Chain of Responsibility | `ValidadorEvidencia`, usado só por `EvidenciaController` | **Desconectado** — `EvidenciaController` não é instanciado em `main.py`; só os testes o chamam |
+| State | `EstadoEvidencia`, usado só por `Evidencia`/`EvidenciaController` | **Desconectado** — mesma causa: sem `EvidenciaController` na composição, o estado nunca entra em jogo fora dos testes |
+| Observer | `ObservadorEvidencia`, registrado só nos testes de `EvidenciaController` | **Desconectado** — sem `EvidenciaController` em `main.py`, não há quem registre um observador de verdade |
 
-Não foi encontrado padrão incompleto ou desconectado da aplicação. O único ajuste necessário foi a linha do Template Method, que não citava o segundo formato (HTML) somado pela #119.
-A tabela cobre todos os padrões implementados até a Sprint 6.
+O ajuste do Template Method (linha que só citava o PDF) segue valendo. A reconferência pós-#29 achou um padrão incompleto: os três padrões novos da Sprint 6 (Chain of Responsibility, State, Observer) têm `EvidenciaController` com cobertura de testes completa, mas esse controller nunca é instanciado em `main.py` nem tem tela ou comando de fachada — o RF 09 a RF 12 existem na regra de negócio, mas não são alcançáveis pela aplicação em execução. Ficam como trabalho futuro (fora do escopo desta issue, que é só de documentação).

@@ -65,7 +65,7 @@ flowchart LR
 
 Desfazer a última atualização de contrato vale para a edição, o encerramento, o vínculo e o desvínculo de usuário, e só a atualização mais recente pode ser desfeita. O fluxo está na proposta da change `desfazer-atualizacao`.
 
-O RF 03 (controle de acesso por perfil) não é um caso de uso próprio: é a regra que define qual ator liga a cada caso de uso no diagrama. Os casos de uso de evidência (RF 09 a RF 12) aparecem no diagrama porque fazem parte do escopo do documento de requisitos, mas serão detalhados quando forem implementados.
+O RF 03 (controle de acesso por perfil) não é um caso de uso próprio: é a regra que define qual ator liga a cada caso de uso no diagrama. Os casos de uso de evidência (RF 09 a RF 12) já estão implementados; a notificação ao Preposto na validação (RF 11) é interna ao caso "Validar evidência" e não aparece como caso de uso próprio, porque o Preposto não opera o sistema — só recebe o aviso (veja [ADR 0008](../adr/0008-observer-decisao-evidencia.md)).
 
 ## Casos de uso detalhados
 
