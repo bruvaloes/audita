@@ -8,16 +8,16 @@ Permitir que o Gestor acompanhe o uso do sistema por um relatório de estatísti
 
 ### Requirement: Gerar relatório de acessos
 
-O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um relatório em PDF com as estatísticas de acesso, a partir dos registros de `Acesso` gravados no login. O relatório traz o total de tentativas de login, os sucessos (SUCESSO) e as falhas (CREDENCIAIS_INVALIDAS e BLOQUEADO), a quantidade por resultado (SUCESSO, CREDENCIAIS_INVALIDAS e BLOQUEADO, mesmo quando 0) e por perfil informado. Ao terminar, o sistema informa onde o arquivo foi salvo.
+O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um relatório, no formato escolhido, com as estatísticas de acesso, a partir dos registros de `Acesso` gravados no login. O relatório traz o total de tentativas de login, os sucessos (SUCESSO) e as falhas (CREDENCIAIS_INVALIDAS e BLOQUEADO), a quantidade por resultado (SUCESSO, CREDENCIAIS_INVALIDAS e BLOQUEADO, mesmo quando 0) e por perfil informado. Ao terminar, o sistema informa onde o arquivo foi salvo.
 
 #### Scenario: C1 — Relatório com acessos
 - **WHEN** existem 3 acessos (2 com SUCESSO e 1 com CREDENCIAIS_INVALIDAS) e o gestor escolhe "Gerar relatório de acessos"
-- **THEN** o sistema gera o PDF com total 3, 2 sucessos e 1 falha
+- **THEN** o sistema gera o relatório com total 3, 2 sucessos e 1 falha
 - **AND** exibe "Relatório gerado com sucesso!" e o caminho do arquivo
 
 #### Scenario: C2 — Sem acessos
 - **WHEN** não há nenhum acesso registrado e o gestor gera o relatório
-- **THEN** o PDF mostra total 0, com 0 sucessos e 0 falhas
+- **THEN** o relatório mostra total 0, com 0 sucessos e 0 falhas
 
 #### Scenario: C3 — Sem permissão
 - **WHEN** um Funcionário ou Fiscal abre o painel
@@ -33,6 +33,23 @@ O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um re
 - **WHEN** não é possível gravar o arquivo do relatório
 - **THEN** o sistema exibe "Erro de armazenamento" com o motivo, sem encerrar
 
+### Requirement: Formato do relatório
+
+O sistema SHALL oferecer o relatório de acessos em PDF e em HTML. Antes de gerar, o Gestor escolhe o formato pelo número da lista; sem escolha (Enter), o formato é o PDF, que é o padrão. Opção fora da lista NÃO SHALL gerar arquivo.
+
+#### Scenario: Escolha do HTML
+- **WHEN** o gestor escolhe o formato HTML
+- **THEN** o sistema gera o relatório em um arquivo `.html`
+- **AND** exibe "Relatório gerado com sucesso!" e o caminho do arquivo
+
+#### Scenario: Formato padrão
+- **WHEN** o gestor só tecla Enter na escolha do formato
+- **THEN** o sistema gera o relatório em PDF
+
+#### Scenario: Opção de formato inválida
+- **WHEN** o gestor digita uma opção que não está na lista de formatos
+- **THEN** o sistema exibe "Opção de formato inválida." e não gera arquivo
+
 ### Requirement: Datas do relatório no padrão brasileiro
 
 As datas e os horários do relatório SHALL seguir o formato dd/mm/aaaa hh:mm, em 24 horas, sem formato ISO (NF006 de Adequação a padrões). Isso vale para a data de geração e para o período dos registros de acesso, do primeiro ao último.
@@ -44,7 +61,7 @@ As datas e os horários do relatório SHALL seguir o formato dd/mm/aaaa hh:mm, e
 
 ### Requirement: Novos formatos de relatório
 
-A estrutura do relatório SHALL permitir acrescentar outros formatos, como HTML, sem alterar a classe abstrata nem os formatos existentes.
+A estrutura do relatório SHALL permitir acrescentar outros formatos, além do PDF e do HTML, sem alterar a classe abstrata nem os formatos existentes.
 
 #### Scenario: Novo formato
 - **WHEN** um novo formato de relatório é criado
