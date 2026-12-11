@@ -8,7 +8,7 @@ Oferecer à camada de fronteira um ponto único de acesso aos controllers e a co
 
 ### Requirement: Fachada única
 
-O sistema SHALL oferecer uma fachada única, com uma só instância, que concentra o acesso da camada de fronteira aos controllers de autenticação, de usuários e de contratos.
+O sistema SHALL oferecer uma fachada única, com uma só instância, que concentra o acesso da camada de fronteira aos controllers de autenticação, de usuários, de contratos e de relatórios.
 
 #### Scenario: Instância única
 - **WHEN** a fachada é obtida mais de uma vez
