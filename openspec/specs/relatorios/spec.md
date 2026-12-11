@@ -27,3 +27,12 @@ O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um re
 #### Scenario: Falha ao gravar
 - **WHEN** não é possível gravar o arquivo do relatório
 - **THEN** o sistema exibe "Erro de armazenamento" com o motivo, sem encerrar
+
+### Requirement: Datas do relatório no padrão brasileiro
+
+As datas e os horários do relatório SHALL seguir o formato dd/mm/aaaa hh:mm, em 24 horas, sem formato ISO (NF006 de Adequação a padrões). Isso vale para a data de geração e para o período dos registros de acesso, do primeiro ao último.
+
+#### Scenario: NF006 — Data de geração e período
+- **WHEN** o relatório é gerado
+- **THEN** a data de geração e o período dos acessos aparecem em dd/mm/aaaa hh:mm
+- **AND** nenhuma data aparece em formato ISO
