@@ -11,6 +11,7 @@ from controle.filtro_evidencias import (
     ITENS_POR_PAGINA_EVIDENCIAS,
     FiltroEvidencias,
 )
+from controle.notificacao.observador_evidencia import ObservadorEvidencia
 from controle.validacao.evidencia.validador_contrato_disponivel import (
     ValidadorContratoDisponivel,
 )
@@ -60,7 +61,12 @@ class ResultadoPaginadoEvidencias:
 
 class EvidenciaController:
     """Registro, listagem e validação de evidências fotográficas de tarefa
-    (RF 09 a RF 11)."""
+    (RF 09 a RF 11).
+
+    É o Subject do Observer (GoF) da decisão: ao aprovar ou recusar uma
+    evidência, avisa os `ObservadorEvidencia` registrados, como o que
+    notifica o preposto da empresa terceirizada.
+    """
 
     def __init__(
         self,
@@ -76,6 +82,19 @@ class EvidenciaController:
         self._log = log
         self._validador = self._montar_cadeia(consulta_contratos)
         self._validador_decisao = ValidadorDecisaoEvidencia()
+        self._observadores: list[ObservadorEvidencia] = []
+
+    def registrar_observador(self, observador: ObservadorEvidencia) -> None:
+        """Passa a avisar o observador a cada decisão; registrar o mesmo
+        observador de novo não o faz ser avisado duas vezes."""
+        if observador not in self._observadores:
+            self._observadores.append(observador)
+
+    def remover_observador(self, observador: ObservadorEvidencia) -> None:
+        """Deixa de avisar o observador; se ele não estava registrado, nada
+        muda."""
+        if observador in self._observadores:
+            self._observadores.remove(observador)
 
     @staticmethod
     def _montar_cadeia(
@@ -207,6 +226,9 @@ class EvidenciaController:
         operação VALIDACAO no log (RN11.4). Quem decide se a evidência
         ainda aceita a decisão é o estado dela (State): uma evidência já
         decidida levanta EvidenciaJaDecididaError (RN11.3).
+
+        Depois de a decisão ser gravada, avisa os observadores registrados
+        (Observer). Se a decisão falhar, ninguém é avisado.
         """
         self._controle_acesso.verificar(solicitante, Operacao.VALIDAR_EVIDENCIA)
         evidencia = self._repositorio.buscar_por_id(dados.id_evidencia)
@@ -221,7 +243,14 @@ class EvidenciaController:
             evidencia.recusar(decisao)
         self._repositorio.registrar_decisao(evidencia)
         self._registrar_validacao(solicitante, evidencia)
+        self._notificar(evidencia)
         return evidencia
+
+    def _notificar(self, evidencia: Evidencia) -> None:
+        # Percorre uma cópia, para um observador poder se remover ao ser
+        # avisado sem pular o próximo.
+        for observador in list(self._observadores):
+            observador.evidencia_decidida(evidencia)
 
     def _registrar_validacao(
         self, gestor: Usuario, evidencia: Evidencia
