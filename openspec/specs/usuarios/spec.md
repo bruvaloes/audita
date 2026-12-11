@@ -139,8 +139,6 @@ O sistema SHALL guardar os usuários em dois mecanismos, em memória ou em SQLit
 - **WHEN** o usuário foi cadastrado em memória e o programa é reiniciado
 - **THEN** a lista começa vazia
 
-## Requisitos não funcionais ligados aos usuários
-
 ### Requirement: A senha nunca é exibida
 
 A senha NÃO SHALL aparecer em listagens, mensagens de erro, logs nem na representação textual do usuário. Depois do cadastro ela SHALL ser guardada somente como hash (Argon2id, com salt aleatório por senha), nunca em texto aberto.
