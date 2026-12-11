@@ -49,3 +49,11 @@ Toda operação de negócio exposta pela fachada SHALL ser encapsulada em um `Co
 #### Scenario: Sem aliases
 - **WHEN** a fachada é inspecionada
 - **THEN** ela não expõe métodos que só repassam para outro método dela mesma
+
+### Requirement: Comando de desfazer a última atualização de contrato
+
+A fachada SHALL oferecer uma operação para desfazer a última atualização de contrato, executada como um comando pelo `ExecutorComandos`, delegando ao `ContratoController`.
+
+#### Scenario: Desfazer pela fachada
+- **WHEN** a fronteira pede à fachada para desfazer a última atualização de contrato
+- **THEN** a fachada executa o comando correspondente e devolve o contrato restaurado
