@@ -375,8 +375,9 @@ pytest
 - [Casos de uso](docs/04-casos-de-uso/README.md) e [casos de uso do sistema](docs/04-casos-de-uso/casos-de-uso-completo.md)
 - [Análise](docs/05-analise.md), [interface](docs/06-interface/README.md), [arquitetura](docs/07-arquitetura/README.md) e [projeto](docs/08-projeto.md)
 - [Revisões de código](docs/09-revisoes-de-codigo.md)
-- Decisões de arquitetura: [ADR 0001](docs/adr/0001-persistencia-substituivel.md), [ADR 0002](docs/adr/0002-fachada-unica.md), [ADR 0003](docs/adr/0003-repository-factory.md), [ADR 0004](docs/adr/0004-adapter-log.md), [ADR 0005](docs/adr/0005-fachada-baseada-em-command.md), [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md) e [ADR 0007](docs/adr/0007-state-situacao-evidencia.md)
-- Especificações em [`openspec/specs`](openspec/specs) (usuários, contratos e fachada) e mudanças em andamento em [`openspec/changes`](openspec/changes) (relatório de acessos)
+- [Diagrama C4 com os padrões de projeto](docs/10-diagrama-c4.md)
+- Decisões de arquitetura: [ADR 0001](docs/adr/0001-persistencia-substituivel.md), [ADR 0002](docs/adr/0002-fachada-unica.md), [ADR 0003](docs/adr/0003-repository-factory.md), [ADR 0004](docs/adr/0004-adapter-log.md), [ADR 0005](docs/adr/0005-fachada-baseada-em-command.md), [ADR 0006](docs/adr/0006-chain-of-responsibility-evidencia.md), [ADR 0007](docs/adr/0007-state-situacao-evidencia.md) e [ADR 0008](docs/adr/0008-observer-decisao-evidencia.md)
+- Especificações em [`openspec/specs`](openspec/specs) (usuários, contratos, fachada e relatórios); nenhuma mudança ativa em [`openspec/changes`](openspec/changes)
 - [Board do projeto (GitHub Projects)](https://github.com/users/bruvaloes/projects/1)
 - [Guia de contribuição](CONTRIBUTING.md)
 
