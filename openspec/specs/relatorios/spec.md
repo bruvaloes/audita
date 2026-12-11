@@ -8,7 +8,7 @@ Permitir que o Gestor acompanhe o uso do sistema por um relatório de estatísti
 
 ### Requirement: Gerar relatório de acessos
 
-O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um relatório em PDF com as estatísticas de acesso, a partir dos registros de `Acesso` gravados no login. O relatório traz o total de tentativas de login, os sucessos (SUCESSO) e as falhas (CREDENCIAIS_INVALIDAS), a quantidade por resultado (SUCESSO, CREDENCIAIS_INVALIDAS e BLOQUEADO, este sempre 0 nesta etapa) e por perfil informado. Ao terminar, o sistema informa onde o arquivo foi salvo.
+O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um relatório em PDF com as estatísticas de acesso, a partir dos registros de `Acesso` gravados no login. O relatório traz o total de tentativas de login, os sucessos (SUCESSO) e as falhas (CREDENCIAIS_INVALIDAS e BLOQUEADO), a quantidade por resultado (SUCESSO, CREDENCIAIS_INVALIDAS e BLOQUEADO, mesmo quando 0) e por perfil informado. Ao terminar, o sistema informa onde o arquivo foi salvo.
 
 #### Scenario: C1 — Relatório com acessos
 - **WHEN** existem 3 acessos (2 com SUCESSO e 1 com CREDENCIAIS_INVALIDAS) e o gestor escolhe "Gerar relatório de acessos"
@@ -23,6 +23,11 @@ O sistema SHALL permitir que o Gestor gere, pelo painel e depois do login, um re
 - **WHEN** um Funcionário ou Fiscal abre o painel
 - **THEN** a opção não aparece
 - **AND** se a geração for acionada mesmo assim, o sistema responde "Acesso negado" e não gera arquivo
+
+#### Scenario: Tentativas bloqueadas
+- **WHEN** existem 4 acessos (2 com SUCESSO, 1 com CREDENCIAIS_INVALIDAS e 1 com BLOQUEADO) e o gestor gera o relatório
+- **THEN** o relatório mostra total 4, 2 sucessos e 2 falhas
+- **AND** a quantidade por resultado mostra 1 BLOQUEADO
 
 #### Scenario: Falha ao gravar
 - **WHEN** não é possível gravar o arquivo do relatório
